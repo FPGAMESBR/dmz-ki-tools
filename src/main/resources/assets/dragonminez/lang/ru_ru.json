@@ -1,0 +1,22 @@
+{
+  "skill.dragonminez.kiweapon.pickaxe": "Ки-кирка",
+  "skill.dragonminez.kiweapon.axe": "Ки-топор",
+  "skill.dragonminez.kiweapon.shovel": "Ки-лопата",
+  "skill.dragonminez.kiweapon.hoe": "Ки-мотыга",
+  "gui.dragonminez.config.kiToolsShowHud": "Ki Tools - Показать HUD чар",
+  "gui.dragonminez.config.kiToolsHudStyle": "Ki Tools - Стиль HUD",
+  "gui.dragonminez.config.kiToolsHudCorner": "Ki Tools - Угол HUD",
+  "gui.dragonminez.config.kiToolsHudScale": "Ki Tools - Масштаб HUD",
+  "gui.dragonminez.config.kiToolsHudOffsetX": "Ki Tools - Смещение X",
+  "gui.dragonminez.config.kiToolsHudOffsetY": "Ki Tools - Смещение Y",
+  "gui.dragonminez.config.kiToolsShowHudInfinite": "Ki Tools - HUD при бесконечности",
+  "gui.dragonminez.config.kiToolsLowTimeSound": "Ki Tools - Звук за 1 мин",
+  "gui.dragonminez.config.kiToolsEnchantTimer": "Ki Tools - Таймер чар",
+  "gui.dragonminez.config.kiToolsMultiPenalty": "Ki Tools - Штраф за уровень чар",
+  "gui.dragonminez.config.kiToolsPose": "Ki Tools - Поза инструментов",
+  "gui.dragonminez.config.kiToolsEnchantColor": "Ki Tools - Цвет ауры чар",
+  "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - Автосмена инструмента",
+  "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - Откл. в бою",
+  "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - Откл. при малом Ки",
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - Стиль острия"
+}

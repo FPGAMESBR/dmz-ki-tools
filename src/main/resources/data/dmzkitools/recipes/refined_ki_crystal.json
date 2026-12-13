@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "KK",
+    "KK"
+  ],
+  "key": {
+    "K": {
+      "item": "dmzkitools:ki_crystal"
+    }
+  },
+  "result": {
+    "item": "dmzkitools:refined_ki_crystal",
+    "count": 1
+  }
+}

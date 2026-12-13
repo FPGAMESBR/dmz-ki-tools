@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "dmzkitools:block/makai_ki_crystal_ore"
+  }
+}

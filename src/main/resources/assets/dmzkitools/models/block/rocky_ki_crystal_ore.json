@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "dmzkitools:block/rocky_ki_crystal_ore"
+  }
+}

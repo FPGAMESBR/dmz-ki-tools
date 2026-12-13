@@ -1,0 +1,22 @@
+{
+  "skill.dragonminez.kiweapon.pickaxe": "Ki-Spitzhacke",
+  "skill.dragonminez.kiweapon.axe": "Ki-Axt",
+  "skill.dragonminez.kiweapon.shovel": "Ki-Schaufel",
+  "skill.dragonminez.kiweapon.hoe": "Ki-Hacke",
+  "gui.dragonminez.config.kiToolsShowHud": "Ki Tools - Verzauberungs-HUD anzeigen",
+  "gui.dragonminez.config.kiToolsHudStyle": "Ki Tools - HUD-Stil",
+  "gui.dragonminez.config.kiToolsHudCorner": "Ki Tools - HUD-Ecke",
+  "gui.dragonminez.config.kiToolsHudScale": "Ki Tools - HUD-Skalierung",
+  "gui.dragonminez.config.kiToolsHudOffsetX": "Ki Tools - HUD-Versatz X",
+  "gui.dragonminez.config.kiToolsHudOffsetY": "Ki Tools - HUD-Versatz Y",
+  "gui.dragonminez.config.kiToolsShowHudInfinite": "Ki Tools - HUD bei Unendlich zeigen",
+  "gui.dragonminez.config.kiToolsLowTimeSound": "Ki Tools - 1-Min-Warnton",
+  "gui.dragonminez.config.kiToolsEnchantTimer": "Ki Tools - Verzauberungs-Timer",
+  "gui.dragonminez.config.kiToolsMultiPenalty": "Ki Tools - Stufen-Abzug",
+  "gui.dragonminez.config.kiToolsPose": "Ki Tools - Werkzeug-Pose",
+  "gui.dragonminez.config.kiToolsEnchantColor": "Ki Tools - Verzauberungs-Aurafarbe",
+  "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - Auto-Wechsel",
+  "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - Auto-Aus im Kampf",
+  "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - Auto-Aus bei wenig Ki",
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - Spitzenstil"
+}

@@ -1,0 +1,22 @@
+{
+  "skill.dragonminez.kiweapon.pickaxe": "気のツルハシ",
+  "skill.dragonminez.kiweapon.axe": "気の斧",
+  "skill.dragonminez.kiweapon.shovel": "気のシャベル",
+  "skill.dragonminez.kiweapon.hoe": "気のクワ",
+  "gui.dragonminez.config.kiToolsShowHud": "Ki Tools - エンチャントHUD表示",
+  "gui.dragonminez.config.kiToolsHudStyle": "Ki Tools - HUDスタイル",
+  "gui.dragonminez.config.kiToolsHudCorner": "Ki Tools - HUD配置",
+  "gui.dragonminez.config.kiToolsHudScale": "Ki Tools - HUD拡大率",
+  "gui.dragonminez.config.kiToolsHudOffsetX": "Ki Tools - HUD Xオフセット",
+  "gui.dragonminez.config.kiToolsHudOffsetY": "Ki Tools - HUD Yオフセット",
+  "gui.dragonminez.config.kiToolsShowHudInfinite": "Ki Tools - 無期限時もHUD表示",
+  "gui.dragonminez.config.kiToolsLowTimeSound": "Ki Tools - 残り1分通知音",
+  "gui.dragonminez.config.kiToolsEnchantTimer": "Ki Tools - エンチャント時間制限",
+  "gui.dragonminez.config.kiToolsMultiPenalty": "Ki Tools - エンチャントLvペナルティ",
+  "gui.dragonminez.config.kiToolsPose": "Ki Tools - ツールの構え",
+  "gui.dragonminez.config.kiToolsEnchantColor": "Ki Tools - エンチャントオーラ色",
+  "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - ツール自動切替",
+  "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - 戦闘時に自動解除",
+  "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - 気力不足で自動解除",
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - 先端スタイル"
+}

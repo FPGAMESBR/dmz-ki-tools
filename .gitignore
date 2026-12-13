@@ -1,0 +1,22 @@
+# Gradle & Build
+.gradle/
+build/
+out/
+run/
+libs/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local machine paths & secrets
+local.properties
+.env
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db

@@ -1,0 +1,22 @@
+{
+  "skill.dragonminez.kiweapon.pickaxe": "기 곡괭이",
+  "skill.dragonminez.kiweapon.axe": "기 도끼",
+  "skill.dragonminez.kiweapon.shovel": "기 삽",
+  "skill.dragonminez.kiweapon.hoe": "기 괭이",
+  "gui.dragonminez.config.kiToolsShowHud": "Ki Tools - 인챈트 HUD 표시",
+  "gui.dragonminez.config.kiToolsHudStyle": "Ki Tools - HUD 스타일",
+  "gui.dragonminez.config.kiToolsHudCorner": "Ki Tools - HUD 위치",
+  "gui.dragonminez.config.kiToolsHudScale": "Ki Tools - HUD 크기",
+  "gui.dragonminez.config.kiToolsHudOffsetX": "Ki Tools - HUD X 오프셋",
+  "gui.dragonminez.config.kiToolsHudOffsetY": "Ki Tools - HUD Y 오프셋",
+  "gui.dragonminez.config.kiToolsShowHudInfinite": "Ki Tools - 영구 모드 HUD 표시",
+  "gui.dragonminez.config.kiToolsLowTimeSound": "Ki Tools - 1분 전 알림음",
+  "gui.dragonminez.config.kiToolsEnchantTimer": "Ki Tools - 인챈트 타이머",
+  "gui.dragonminez.config.kiToolsMultiPenalty": "Ki Tools - 인챈트 레벨 페널티",
+  "gui.dragonminez.config.kiToolsPose": "Ki Tools - 도구 자세",
+  "gui.dragonminez.config.kiToolsEnchantColor": "Ki Tools - 인챈트 오라 색상",
+  "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - 도구 자동 전환",
+  "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - 전투 시 자동 해제",
+  "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - 기 부족 시 자동 해제",
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - 끝부분 스타일"
+}

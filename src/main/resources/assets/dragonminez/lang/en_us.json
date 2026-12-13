@@ -1,0 +1,22 @@
+{
+  "skill.dragonminez.kiweapon.pickaxe": "Ki Pickaxe",
+  "skill.dragonminez.kiweapon.axe": "Ki Axe",
+  "skill.dragonminez.kiweapon.shovel": "Ki Shovel",
+  "skill.dragonminez.kiweapon.hoe": "Ki Hoe",
+  "gui.dragonminez.config.kiToolsShowHud": "Ki Tools - Show Enchant HUD",
+  "gui.dragonminez.config.kiToolsHudStyle": "Ki Tools - HUD Style",
+  "gui.dragonminez.config.kiToolsHudCorner": "Ki Tools - HUD Corner",
+  "gui.dragonminez.config.kiToolsHudScale": "Ki Tools - HUD Scale",
+  "gui.dragonminez.config.kiToolsHudOffsetX": "Ki Tools - HUD Offset X",
+  "gui.dragonminez.config.kiToolsHudOffsetY": "Ki Tools - HUD Offset Y",
+  "gui.dragonminez.config.kiToolsShowHudInfinite": "Ki Tools - Show HUD When Infinite",
+  "gui.dragonminez.config.kiToolsLowTimeSound": "Ki Tools - 1-Min Warning Sound",
+  "gui.dragonminez.config.kiToolsEnchantTimer": "Ki Tools - Enchantment Timer",
+  "gui.dragonminez.config.kiToolsMultiPenalty": "Ki Tools - Enchant Level Penalty",
+  "gui.dragonminez.config.kiToolsPose": "Ki Tools - 3rd-Person Pose",
+  "gui.dragonminez.config.kiToolsEnchantColor": "Ki Tools - Enchant Aura Color",
+  "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - Auto-Switch Tools",
+  "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - Auto-Disable in Combat",
+  "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - Auto-Disable on Low Ki",
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - Tip Style"
+}

@@ -1,0 +1,22 @@
+{
+  "skill.dragonminez.kiweapon.pickaxe": "气镐",
+  "skill.dragonminez.kiweapon.axe": "气斧",
+  "skill.dragonminez.kiweapon.shovel": "气锹",
+  "skill.dragonminez.kiweapon.hoe": "气锄",
+  "gui.dragonminez.config.kiToolsShowHud": "Ki Tools - 显示附魔HUD",
+  "gui.dragonminez.config.kiToolsHudStyle": "Ki Tools - HUD样式",
+  "gui.dragonminez.config.kiToolsHudCorner": "Ki Tools - HUD位置",
+  "gui.dragonminez.config.kiToolsHudScale": "Ki Tools - HUD缩放",
+  "gui.dragonminez.config.kiToolsHudOffsetX": "Ki Tools - HUD X偏移",
+  "gui.dragonminez.config.kiToolsHudOffsetY": "Ki Tools - HUD Y偏移",
+  "gui.dragonminez.config.kiToolsShowHudInfinite": "Ki Tools - 永久模式显示HUD",
+  "gui.dragonminez.config.kiToolsLowTimeSound": "Ki Tools - 剩余1分钟提示音",
+  "gui.dragonminez.config.kiToolsEnchantTimer": "Ki Tools - 附魔计时器",
+  "gui.dragonminez.config.kiToolsMultiPenalty": "Ki Tools - 附魔等级衰减",
+  "gui.dragonminez.config.kiToolsPose": "Ki Tools - 工具握姿",
+  "gui.dragonminez.config.kiToolsEnchantColor": "Ki Tools - 附魔光环颜色",
+  "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - 自动切换工具",
+  "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - 战斗时自动关闭",
+  "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - 低气时自动关闭",
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - 尖端样式"
+}

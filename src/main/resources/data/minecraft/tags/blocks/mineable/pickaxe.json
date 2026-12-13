@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "dmzkitools:ki_crystal_ore",
+    "dmzkitools:namek_ki_crystal_ore",
+    "dmzkitools:makai_ki_crystal_ore",
+    "dmzkitools:rocky_ki_crystal_ore",
+    "dmzkitools:hell_ki_crystal_ore",
+    "dmzkitools:demon_ki_crystal_ore",
+    "dmzkitools:turquoise_ki_crystal_ore"
+  ]
+}
