@@ -14,7 +14,8 @@
     "DMZRenderHandMixin",
     "ActionsNodeMixin",
     "KiWeaponsNodeMixin",
-    "ConfigMenuScreenMixin"
+    "ConfigMenuScreenMixin",
+    "SparkingDragonMineZPageMixin"
   ],
   "injectors": {
     "defaultRequire": 1
