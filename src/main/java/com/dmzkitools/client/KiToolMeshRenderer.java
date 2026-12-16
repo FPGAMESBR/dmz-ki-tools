@@ -46,6 +46,7 @@ public final class KiToolMeshRenderer {
     private static int activeTipStyle = 0;
     private static float activeTransformSweep = 0.0f;
     private static float[] activeTransformRgb = null;
+    private static float[] activeWrapTransformRgb = null;
     private static float activeSweepBottomZ = 0.4f;
     private static float activeSweepSpan = 1.4f;
     private static boolean activeIsEnchantWrap = false;
@@ -164,6 +165,7 @@ public final class KiToolMeshRenderer {
         activeTipIntegrity = Math.max(0.15f, Math.min(1.0f, tipIntegrity));
         activeTransformSweep = (transformRgb != null) ? Math.max(0.0f, Math.min(1.0f, transformSweep)) : 0.0f;
         activeTransformRgb = transformRgb;
+        activeWrapTransformRgb = null;
         activeSweepBottomZ = grip.z + buttZ + tipLen;
         activeSweepSpan = Math.max(0.40f, (buttZ + tipLen) - frontTipZ);
         activeIsEnchantWrap = false;
@@ -227,6 +229,7 @@ public final class KiToolMeshRenderer {
             activeTipIntegrity = 1.0f;
             activeTransformSweep = 0.0f;
             activeTransformRgb = null;
+            activeWrapTransformRgb = null;
             activeIsEnchantWrap = false;
             activeExpiringSoon = false;
             activeSurge = false;
@@ -776,7 +779,7 @@ public final class KiToolMeshRenderer {
                 };
             }
             default -> {                                                                        // 0 = Auto (Arcane)
-                boolean baseIsPurple = baseRgb[0] > 0.52f && baseRgb[2] > 0.62f && baseRgb[1] < 0.45f;
+                boolean baseIsPurple = baseRgb[0] > 0.50f && baseRgb[2] > 0.52f && baseRgb[1] < 0.48f;
                 if (baseIsPurple) {
                     yield new float[]{1.0f, 0.76f + 0.16f * pulse, 0.22f + 0.14f * pulse};
                 }
@@ -797,6 +800,35 @@ public final class KiToolMeshRenderer {
         double seconds = (System.currentTimeMillis() & 0xFFFFFFFL) * 0.001;
         float time = (float) (seconds * 2.0);
         float[] enchRgb = arcaneEnchantColor(baseRgb, time);
+
+        // In Auto mode (0), let the enchantment wrap smoothly sweep into the next transformation's
+        // contrasting arcane color from bottom-to-top in sync with the tool's transformation sweep!
+        if (KiToolsClientConfig.ENCHANT_COLOR.get() == 0
+                && activeTransformSweep > 0.005f && activeTransformRgb != null) {
+            float[] nextEnch = arcaneEnchantColor(activeTransformRgb, time);
+            if (activeExpiringSoon) {
+                float urgency = 0.5f + 0.5f * (float) Math.sin(seconds * 11.5);
+                float pulseScale = 0.42f + 0.85f * urgency;
+                nextEnch = new float[]{
+                        Math.min(1.0f, nextEnch[0] * pulseScale + 0.12f * urgency),
+                        Math.min(1.0f, nextEnch[1] * pulseScale + 0.08f * urgency),
+                        Math.min(1.0f, nextEnch[2] * pulseScale + 0.08f * urgency)
+                };
+            }
+            if (activeStrain > 0.005f) {
+                float lum = nextEnch[0] * 0.299f + nextEnch[1] * 0.587f + nextEnch[2] * 0.114f;
+                float fade = activeStrain * 0.72f;
+                float dim = 1.0f - activeStrain * 0.58f;
+                nextEnch = new float[]{
+                        (nextEnch[0] * (1.0f - fade) + lum * fade) * dim,
+                        (nextEnch[1] * (1.0f - fade) + lum * fade) * dim,
+                        (nextEnch[2] * (1.0f - fade) + lum * fade) * dim
+                };
+            }
+            activeWrapTransformRgb = nextEnch;
+        } else {
+            activeWrapTransformRgb = null;
+        }
 
         float zButt = grip.z + buttOffsetZ;
         float zNeck = grip.z + neckStopOffsetZ;
@@ -1318,7 +1350,9 @@ public final class KiToolMeshRenderer {
         }
 
         // 4) Gradual bottom-to-top transformation color sweep synced to DMZ's charge bar!
-        if (!activeIsEnchantWrap && activeTransformSweep > 0.005f && activeTransformRgb != null) {
+        //    Applies to the base Ki tool body AND (in Auto mode) to the enchanted wrap's contrasting color.
+        float[] sweepTarget = activeIsEnchantWrap ? activeWrapTransformRgb : activeTransformRgb;
+        if (activeTransformSweep > 0.005f && sweepTarget != null) {
             float alongZ = (activeSweepBottomZ - pz) / activeSweepSpan;
             float wingExtra = Math.abs(py - activeGripY) * 0.28f / activeSweepSpan;
             float posT = Math.max(0.0f, Math.min(1.0f, alongZ + wingExtra));
@@ -1329,9 +1363,9 @@ public final class KiToolMeshRenderer {
             float smooth = raw * raw * (3.0f - 2.0f * raw);
             float blend = 1.0f - smooth;
 
-            cr = cr + (activeTransformRgb[0] - cr) * blend;
-            cg = cg + (activeTransformRgb[1] - cg) * blend;
-            cb = cb + (activeTransformRgb[2] - cb) * blend;
+            cr = cr + (sweepTarget[0] - cr) * blend;
+            cg = cg + (sweepTarget[1] - cg) * blend;
+            cb = cb + (sweepTarget[2] - cb) * blend;
 
             // Subtle white-hot energy surge right on the rising transformation wavefront
             float crestDist = Math.abs(posT - front) / band;
