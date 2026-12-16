@@ -71,11 +71,23 @@ public final class KiToolStrainState {
                 e.currentStrain = 0.0f;
                 return e;
             }
-            // If the tip is ALREADY broken or still reforming, continuing to hit keeps it broken!
-            if (e.brokenUntilMs > 0L && now < (e.brokenUntilMs + REFORM_MS)) {
-                e.brokenUntilMs = now + BROKEN_HOLD_MS;
-                e.lastTriggerMs = now;
-                return e;
+            // While actively in the broken stub state, continuing to hit keeps it broken!
+            // Once the player stopped long enough for the tip to start reforming (now > brokenUntilMs),
+            // never snap it back to broken — let it finish reforming and start a fresh strain cycle.
+            if (e.brokenUntilMs > 0L) {
+                if (now <= e.brokenUntilMs) {
+                    e.brokenUntilMs = now + BROKEN_HOLD_MS;
+                    e.lastTriggerMs = now;
+                    return e;
+                }
+                if (now < (e.brokenUntilMs + REFORM_MS)) {
+                    // Already visually reforming -> do NOT snap back to broken; wait until fully reformed
+                    return e;
+                }
+                // Fully reformed -> clear old shatter state cleanly before starting a fresh cycle
+                e.brokenUntilMs = 0L;
+                e.shatterStartMs = 0L;
+                e.continuousMs = 0L;
             }
 
             long gap = now - e.lastTriggerMs;

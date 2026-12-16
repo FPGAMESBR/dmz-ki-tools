@@ -94,11 +94,19 @@ public class KiToolEvents {
             if (!fromClick && gap > KiToolStrainState.CONTINUOUS_GAP_MS) {
                 return e;
             }
-            // Already broken or reforming -> keep it broken as long as the player keeps hitting!
-            if (e.brokenUntilMs > 0L && now < (e.brokenUntilMs + KiToolStrainState.REFORM_MS)) {
-                e.brokenUntilMs = now + KiToolStrainState.BROKEN_HOLD_MS;
-                e.lastHitMs = now;
-                return e;
+            // Only keep broken while actively inside the broken stub hold window (continuous hitting);
+            // once reforming begins (now > brokenUntilMs), never snap back to broken.
+            if (e.brokenUntilMs > 0L) {
+                if (now <= e.brokenUntilMs) {
+                    e.brokenUntilMs = now + KiToolStrainState.BROKEN_HOLD_MS;
+                    e.lastHitMs = now;
+                    return e;
+                }
+                if (now < (e.brokenUntilMs + KiToolStrainState.REFORM_MS)) {
+                    return e;
+                }
+                e.brokenUntilMs = 0L;
+                e.continuousMs = 0L;
             }
             if (gap > 0L && gap <= KiToolStrainState.CONTINUOUS_GAP_MS) {
                 e.continuousMs += gap;
