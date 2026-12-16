@@ -18,8 +18,15 @@ public final class KiToolsCommonConfig {
 
     // Balance & Ki Crystal energy restoration
     public static final ForgeConfigSpec.DoubleValue KI_COST_MULTIPLIER;
+    public static final ForgeConfigSpec.IntValue SURGE_SPEED_BONUS_PERCENT;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_POWER_RELEASE_SCALING;
+    public static final ForgeConfigSpec.IntValue POWER_RELEASE_MAX_BONUS_PERCENT;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_TRANSFORM_SPEED_BONUS;
+    public static final ForgeConfigSpec.IntValue TRANSFORM_MAX_SPEED_BONUS_PERCENT;
     public static final ForgeConfigSpec.IntValue KI_CRYSTAL_MIN_RESTORE;
     public static final ForgeConfigSpec.IntValue KI_CRYSTAL_MAX_RESTORE;
+    public static final ForgeConfigSpec.IntValue KI_CRYSTAL_STABILIZE_MIN_MINUTES;
+    public static final ForgeConfigSpec.IntValue KI_CRYSTAL_STABILIZE_MAX_MINUTES;
     public static final ForgeConfigSpec.IntValue REFINED_CRYSTAL_MIN_RESTORE;
     public static final ForgeConfigSpec.IntValue REFINED_CRYSTAL_MAX_RESTORE;
 
@@ -61,16 +68,37 @@ public final class KiToolsCommonConfig {
                 .defineInRange("minDurationAfterPenaltyMinutes", 5, 1, 120);
         b.pop();
 
-        b.comment("Ki Tool drain and Ki Crystal restoration balance").push("balance");
+        b.comment("Ki Tool drain, Ki Surge resonance, and Ki Crystal restoration/stabilizer balance").push("balance");
         KI_COST_MULTIPLIER = b
                 .comment("Global multiplier applied to Ki Tool energy consumption per block broken.")
                 .defineInRange("kiCostMultiplier", 1.0, 0.0, 10.0);
+        SURGE_SPEED_BONUS_PERCENT = b
+                .comment("Percentage mining speed bonus granted while DragonMineZ's Ki Surge is active (0 = disabled).")
+                .defineInRange("surgeSpeedBonusPercent", 20, 0, 100);
+        ENABLE_POWER_RELEASE_SCALING = b
+                .comment("If true, Power Release scales Ki Tool mining speed just like your character's power: suppresses speed below 100% (e.g. 50% release = 0.5x) and grants a bonus above 100% (up to 150% = 1.5x with Potential Unlock).")
+                .define("enablePowerReleaseScaling", true);
+        POWER_RELEASE_MAX_BONUS_PERCENT = b
+                .comment("Maximum percentage speed bonus above 100% Power Release (e.g. 50 = up to 150% speed at 150% Power Release).")
+                .defineInRange("powerReleaseMaxBonusPercent", 50, 0, 100);
+        ENABLE_TRANSFORM_SPEED_BONUS = b
+                .comment("If true, active transformations and stack forms (SSJ, Kaioken, God forms, modded forms) grant a capped logarithmic mining speed bonus.")
+                .define("enableTransformSpeedBonus", true);
+        TRANSFORM_MAX_SPEED_BONUS_PERCENT = b
+                .comment("Maximum percentage mining speed bonus from active transformations/stack forms (prevents extreme multipliers from breaking balance).")
+                .defineInRange("transformMaxSpeedBonusPercent", 50, 0, 150);
         KI_CRYSTAL_MIN_RESTORE = b
                 .comment("Minimum random Ki restored when consuming a Ki Crystal.")
                 .defineInRange("kiCrystalMinRestore", 20, 0, 10000);
         KI_CRYSTAL_MAX_RESTORE = b
                 .comment("Maximum random Ki restored when consuming a Ki Crystal.")
                 .defineInRange("kiCrystalMaxRestore", 200, 1, 50000);
+        KI_CRYSTAL_STABILIZE_MIN_MINUTES = b
+                .comment("Minimum random minutes added to an active enchanted Ki Tool timer via Shift + Right-Click with an unenchanted Ki Crystal.")
+                .defineInRange("kiCrystalStabilizeMinMinutes", 3, 1, 30);
+        KI_CRYSTAL_STABILIZE_MAX_MINUTES = b
+                .comment("Maximum random minutes added to an active enchanted Ki Tool timer via Shift + Right-Click with an unenchanted Ki Crystal (capped at the tool's max duration).")
+                .defineInRange("kiCrystalStabilizeMaxMinutes", 10, 1, 60);
         REFINED_CRYSTAL_MIN_RESTORE = b
                 .comment("Minimum random Ki restored when consuming a Refined Ki Crystal.")
                 .defineInRange("refinedCrystalMinRestore", 200, 0, 50000);
@@ -79,10 +107,10 @@ public final class KiToolsCommonConfig {
                 .defineInRange("refinedCrystalMaxRestore", 600, 1, 100000);
         b.pop();
 
-        b.comment("Per-dimension Crystallized Ki Outcrop rarity (1 in N chunks; set to 0 to disable in that dimension)").push("worldgen");
+        b.comment("Per-dimension Crystallized Ki Outcrop rarity (average 1 in N chunks with guaranteed minimum spacing; set to 0 to disable)").push("worldgen");
         OVERWORLD_CHUNK_RARITY = b
-                .comment("Average chunks per Crystallized Ki outcrop in the Overworld.")
-                .defineInRange("overworldChunkRarity", 75, 0, 2000);
+                .comment("Average chunks per Crystallized Ki outcrop in the Overworld (minimum separation scales automatically to prevent clustering).")
+                .defineInRange("overworldChunkRarity", 90, 0, 2000);
         NAMEK_CHUNK_RARITY = b
                 .comment("Average chunks per Crystallized Ki outcrop on Planet Namek.")
                 .defineInRange("namekChunkRarity", 90, 0, 2000);

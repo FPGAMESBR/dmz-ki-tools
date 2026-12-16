@@ -54,5 +54,13 @@
   "msg.dmzkitools.disabled_combat": "Инструмент Ки отключён (в бою).",
   "gui.dmzkitools.tip_style.0": "Обычный",
   "gui.dmzkitools.tip_style.1": "Копьё",
-  "gui.dmzkitools.tip_style.2": "Игла"
+  "gui.dmzkitools.tip_style.2": "Игла",
+  "msg.dmzkitools.requires_manipulation": "Требуется Манипуляция Ки ур. %d для добычи %s!",
+  "msg.dmzkitools.stabilized": "%s стабилизирован (+%d мин, +%d Ки)!",
+  "msg.dmzkitools.stabilize_already_max": "Таймер чар %s уже на максимуме!",
+  "msg.dmzkitools.stabilize_infinite": "Таймер чар уже бесконечен!",
+  "tooltip.dmzkitools.ki_crystal.stabilize": "Shift + ПКМ: Продлевает активные чары (+%s–%s мин).",
+  "jei.dmzkitools.ki_crystal.info": "Выпадает из руд Кристаллизованного Ки (действует Удача).\n\n• ПКМ (без чар): Восстанавливает 20–200 Ки.\n• Shift + ПКМ: Продлевает таймер чар активного Ки-инструмента (+3–10 мин).\n• Зачаруйте на столе чар или наковальне и нажмите ПКМ для переноса чар на Ки-инструмент.",
+  "jei.dmzkitools.refined_ki_crystal.info": "Крафтится из 4 Кристаллов Ки (2×2). Нельзя зачаровать.\n\n• ПКМ: Снимает все чары с выбранного Ки-инструмента и восстанавливает 200–600 Ки.",
+  "jei.dmzkitools.ki_ores.info": "Редкие залежи на поверхности (1–3 руды) в Обычном мире, Скалистом каньоне, на Намеке, 3 слоях Макая, в Ином мире и измерениях модов. Выпадает Кристалл Ки (Удача / Шёлковое касание)."
 }

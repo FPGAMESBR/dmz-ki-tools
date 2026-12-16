@@ -54,5 +54,13 @@
   "msg.dmzkitools.disabled_combat": "Outil Ki désactivé (En combat).",
   "gui.dmzkitools.tip_style.0": "Normal",
   "gui.dmzkitools.tip_style.1": "Lance",
-  "gui.dmzkitools.tip_style.2": "Aiguille"
+  "gui.dmzkitools.tip_style.2": "Aiguille",
+  "msg.dmzkitools.requires_manipulation": "Nécessite Manipulation de Ki Niv. %d pour miner %s !",
+  "msg.dmzkitools.stabilized": "%s stabilisé (+%d min, +%d Ki) !",
+  "msg.dmzkitools.stabilize_already_max": "La durée d'enchantement de %s est déjà au maximum !",
+  "msg.dmzkitools.stabilize_infinite": "La durée d'enchantement est déjà permanente !",
+  "tooltip.dmzkitools.ki_crystal.stabilize": "Maj + Clic droit : Recharge l'enchantement actif (+%s–%s min).",
+  "jei.dmzkitools.ki_crystal.info": "Obtenu sur les Minerais de Ki Cristallisé (Fortune applicable).\n\n• Clic droit (Non enchanté) : Restaure 20–200 Ki.\n• Maj + Clic droit : Recharge la durée de votre Outil de Ki enchanté (+3–10 min).\n• Enchantez-le via Table d'enchantement ou Enclume puis Clic droit pour infuser votre Outil de Ki.",
+  "jei.dmzkitools.refined_ki_crystal.info": "Fabriqué avec 4 Cristaux de Ki (2×2). Non enchantable.\n\n• Clic droit : Purge tous les enchantements de votre Outil de Ki et restaure 200–600 Ki.",
+  "jei.dmzkitools.ki_ores.info": "Gisements rares en surface (1–3 minerais) dans l'Overworld, Rocky Canyon, Namek, les 3 couches du Makai, l'Au-delà et les dimensions moddées. Donne du Cristal de Ki (Fortune / Toucher de soie)."
 }

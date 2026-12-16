@@ -1,6 +1,7 @@
 package com.dmzkitools.event;
 
 import com.dmzkitools.KiToolType;
+import com.dmzkitools.client.KiToolAnimState;
 import com.dmzkitools.client.KiToolStrainState;
 import com.dmzkitools.config.KiToolsCommonConfig;
 import com.dmzkitools.data.KiToolInfusionData;
@@ -32,6 +33,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.common.Tags;
 import net.minecraftforge.common.ToolActions;
 import net.minecraftforge.event.AnvilUpdateEvent;
@@ -53,6 +56,131 @@ import java.util.concurrent.ConcurrentHashMap;
 public class KiToolEvents {
     private static final Map<UUID, Long> LAST_COMBAT_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_SWITCH_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, KiToolType> LAST_ACTIVE_TOOL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> READY_AT_TICK = new ConcurrentHashMap<>();
+
+    private static final class ServerStrainEntry {
+        KiToolType tool;
+        long lastHitMs;
+        long continuousMs;
+        long brokenUntilMs;
+    }
+
+    private static final Map<UUID, ServerStrainEntry> SERVER_STRAIN = new ConcurrentHashMap<>();
+    private static final Map<UUID, BlockPos> LAST_INDESTRUCTIBLE_POS = new ConcurrentHashMap<>();
+
+    private static boolean isIndestructibleBlock(Level level, BlockPos pos, BlockState state) {
+        return !state.isAir() && state.getDestroySpeed(level, pos) < 0.0f;
+    }
+
+    private static void recordServerUnbreakableHit(ServerPlayer player, KiToolType tool, boolean fromClick) {
+        if (player == null || tool == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        SERVER_STRAIN.compute(player.getUUID(), (k, e) -> {
+            if (e == null || e.tool != tool) {
+                if (!fromClick) {
+                    return e;
+                }
+                e = new ServerStrainEntry();
+                e.tool = tool;
+                e.lastHitMs = now;
+                e.continuousMs = 0L;
+                e.brokenUntilMs = 0L;
+                return e;
+            }
+            long gap = now - e.lastHitMs;
+            if (!fromClick && gap > KiToolStrainState.CONTINUOUS_GAP_MS) {
+                return e;
+            }
+            // Already broken or reforming -> keep it broken as long as the player keeps hitting!
+            if (e.brokenUntilMs > 0L && now < (e.brokenUntilMs + KiToolStrainState.REFORM_MS)) {
+                e.brokenUntilMs = now + KiToolStrainState.BROKEN_HOLD_MS;
+                e.lastHitMs = now;
+                return e;
+            }
+            if (gap > 0L && gap <= KiToolStrainState.CONTINUOUS_GAP_MS) {
+                e.continuousMs += gap;
+            } else if (gap > KiToolStrainState.CONTINUOUS_GAP_MS) {
+                e.continuousMs = 0L;
+            }
+            e.lastHitMs = now;
+            if (e.continuousMs >= KiToolStrainState.SHATTER_THRESHOLD_MS) {
+                e.continuousMs = 0L;
+                e.brokenUntilMs = now + KiToolStrainState.BROKEN_HOLD_MS;
+            }
+            return e;
+        });
+    }
+
+    /**
+     * Returns true while the player's Ki Tool tip is shattered/broken or still reforming.
+     */
+    public static boolean isToolBroken(Player player, KiToolType tool) {
+        if (player == null || tool == null) {
+            return false;
+        }
+        if (player.level().isClientSide) {
+            final boolean[] broken = {false};
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> broken[0] = KiToolStrainState.isTipBroken(player, tool));
+            return broken[0];
+        }
+        ServerStrainEntry e = SERVER_STRAIN.get(player.getUUID());
+        if (e == null || e.tool != tool || e.brokenUntilMs <= 0L) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (now >= (e.brokenUntilMs + KiToolStrainState.REFORM_MS)) {
+            SERVER_STRAIN.remove(player.getUUID());
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Returns true whenever the Ki Tool cannot grant bonuses (either still materializing OR tip is broken).
+     */
+    public static boolean isToolUnavailable(Player player, KiToolType tool) {
+        return isToolMaterializing(player) || isToolBroken(player, tool);
+    }
+
+    /**
+     * Returns true while the player's Ki Tool is still materializing (lightsaber-style ignition).
+     * Used on both server & client to cleanly block tool bonuses until the Ki construct finishes forming.
+     */
+    public static boolean isToolMaterializing(Player player) {
+        if (player == null) {
+            return false;
+        }
+        if (player.level().isClientSide) {
+            final boolean[] forming = {false};
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> forming[0] = KiToolAnimState.isMaterializing(player));
+            return forming[0];
+        }
+        Long readyTick = READY_AT_TICK.get(player.getUUID());
+        if (readyTick == null) {
+            return false;
+        }
+        long now = player.level().getGameTime();
+        if (now >= readyTick) {
+            READY_AT_TICK.remove(player.getUUID());
+            return false;
+        }
+        return true;
+    }
+
+    private static void triggerServerMaterialize(ServerPlayer player, KiToolType newTool, StatsData data) {
+        UUID id = player.getUUID();
+        if (newTool == null) {
+            LAST_ACTIVE_TOOL.remove(id);
+            READY_AT_TICK.remove(id);
+            return;
+        }
+        LAST_ACTIVE_TOOL.put(id, newTool);
+        int ticks = KiToolType.getMaterializeTicks(data);
+        READY_AT_TICK.put(id, player.level().getGameTime() + ticks);
+    }
 
     @Nullable
     private static KiToolType resolveBestTool(BlockState state) {
@@ -110,6 +238,10 @@ public class KiToolEvents {
         }
         // Only deactivates if a Ki Tool (Pickaxe/Axe/Shovel/Hoe) is active — NEVER touches combat Ki Weapons!
         KiToolType active = KiToolType.getActiveTool(player);
+        KiToolType prev = LAST_ACTIVE_TOOL.get(player.getUUID());
+        if (active != prev) {
+            triggerServerMaterialize(player, active, KiToolType.getStatsData(player));
+        }
         if (active == null) {
             return;
         }
@@ -130,21 +262,23 @@ public class KiToolEvents {
             return;
         }
         // Client-side: trigger Ki tip strain ONLY when actually striking a block above current harvest tier
-        // (never triggered merely by looking at a block via Jade/WTHIT!).
+        // or an indestructible block like Bedrock (never triggered merely by looking via Jade/WTHIT!).
         if (event.getLevel().isClientSide) {
             Player clientPlayer = event.getEntity();
-            KiToolType active = KiToolType.getActiveTool(clientPlayer);
-            if (active != null) {
-                BlockState clicked = event.getLevel().getBlockState(event.getPos());
-                StatsData clientData = KiToolType.getStatsData(clientPlayer);
-                if (clientData != null && matchesTool(active, clicked)
-                        && !meetsTierRequirement(KiToolType.getHarvestTier(clientData), clicked)) {
-                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolStrainState.triggerStrain(clientPlayer.getUUID()));
+            if (!clientPlayer.isCreative()) {
+                KiToolType active = KiToolType.getActiveTool(clientPlayer);
+                if (active != null) {
+                    BlockPos pos = event.getPos();
+                    BlockState clicked = event.getLevel().getBlockState(pos);
+                    StatsData clientData = KiToolType.getStatsData(clientPlayer);
+                    boolean indestructible = isIndestructibleBlock(event.getLevel(), pos, clicked);
+                    boolean aboveTier = clientData != null && matchesTool(active, clicked)
+                            && !meetsTierRequirement(KiToolType.getHarvestTier(clientData), clicked);
+                    if (indestructible || aboveTier) {
+                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolStrainState.triggerStrain(clientPlayer, active));
+                    }
                 }
             }
-            return;
-        }
-        if (!KiToolsCommonConfig.ENABLE_AUTO_SWITCH.get()) {
             return;
         }
         if (!(event.getEntity() instanceof ServerPlayer player)) {
@@ -155,12 +289,33 @@ public class KiToolEvents {
         if (current == null) {
             return;
         }
-        // Lock 3: Combat cooldown lock
-        if (isInCombat(player)) {
-            return;
-        }
         StatsData data = KiToolType.getStatsData(player);
         if (data == null) {
+            return;
+        }
+        BlockPos clickedPos = event.getPos();
+        BlockState state = event.getLevel().getBlockState(clickedPos);
+        // Track stubborn hits on indestructible blocks (Bedrock) or blocks above harvest tier
+        if (!player.isCreative()) {
+            boolean indestructible = isIndestructibleBlock(event.getLevel(), clickedPos, state);
+            boolean aboveTier = !state.isAir() && matchesTool(current, state)
+                    && !meetsTierRequirement(KiToolType.getHarvestTier(data), state);
+            if (indestructible || aboveTier) {
+                if (indestructible) {
+                    LAST_INDESTRUCTIBLE_POS.put(player.getUUID(), clickedPos.immutable());
+                } else {
+                    LAST_INDESTRUCTIBLE_POS.remove(player.getUUID());
+                }
+                recordServerUnbreakableHit(player, current, true);
+                return;
+            }
+        }
+        LAST_INDESTRUCTIBLE_POS.remove(player.getUUID());
+        if (!KiToolsCommonConfig.ENABLE_AUTO_SWITCH.get()) {
+            return;
+        }
+        // Lock 3: Combat cooldown lock
+        if (isInCombat(player)) {
             return;
         }
         // Lock 4: Low-Ki safety lock
@@ -171,7 +326,6 @@ public class KiToolEvents {
             return;
         }
 
-        BlockState state = event.getLevel().getBlockState(event.getPos());
         if (state.isAir() || matchesTool(current, state)) {
             return;
         }
@@ -189,6 +343,7 @@ public class KiToolEvents {
         LAST_SWITCH_TICK.put(player.getUUID(), now);
 
         data.getStatus().setKiWeaponType(best.getId());
+        triggerServerMaterialize(player, best, data);
         NetworkHandler.sendToTrackingEntityAndSelf(new StatsSyncS2C(player), player);
     }
 
@@ -235,7 +390,7 @@ public class KiToolEvents {
     public void onHarvestCheck(PlayerEvent.HarvestCheck event) {
         Player player = event.getEntity();
         KiToolType tool = KiToolType.getActiveTool(player);
-        if (tool == null) {
+        if (tool == null || isToolUnavailable(player, tool)) {
             return;
         }
         BlockState state = event.getTargetBlock();
@@ -259,7 +414,7 @@ public class KiToolEvents {
     public void onBreakSpeed(PlayerEvent.BreakSpeed event) {
         Player player = event.getEntity();
         KiToolType tool = KiToolType.getActiveTool(player);
-        if (tool == null) {
+        if (tool == null || isToolMaterializing(player)) {
             return;
         }
         BlockState state = event.getState();
@@ -275,9 +430,17 @@ public class KiToolEvents {
             return;
         }
         if (!meetsTierRequirement(KiToolType.getHarvestTier(data), state)) {
-            if (player.level().isClientSide && player.swinging) {
-                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolStrainState.triggerStrain(player.getUUID()));
+            if (player.level().isClientSide) {
+                if (player.swinging) {
+                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolStrainState.triggerStrain(player, tool));
+                }
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                recordServerUnbreakableHit(serverPlayer, tool, false);
             }
+            return;
+        }
+        // Disable all speed & Efficiency bonuses while the striking tip is shattered/reforming!
+        if (isToolBroken(player, tool)) {
             return;
         }
 
@@ -288,6 +451,18 @@ public class KiToolEvents {
         int effLevel = enchants.getOrDefault(Enchantments.BLOCK_EFFICIENCY, 0);
         if (effLevel > 0) {
             kiSpeed += (effLevel * effLevel + 1);
+        }
+
+        // Apply Power Release limiter/over-release bonus (e.g. 50% = 0.5x, 100% = 1.0x, 150% = 1.5x)
+        kiSpeed *= KiToolType.getPowerReleaseMultiplier(data);
+
+        // Apply capped logarithmic transformation & stack-form bonus (up to +50% default)
+        kiSpeed *= KiToolType.getTransformationSpeedMultiplier(data);
+
+        // Apply Ki Surge Overcharge resonance bonus while DMZ Ki Surge is active!
+        int surgePct = KiToolsCommonConfig.SURGE_SPEED_BONUS_PERCENT.get();
+        if (surgePct > 0 && data.getStatus().isSurgeActive()) {
+            kiSpeed *= (1.0f + surgePct / 100.0f);
         }
 
         if (kiSpeed > event.getNewSpeed()) {
@@ -301,7 +476,7 @@ public class KiToolEvents {
             return;
         }
         KiToolType tool = KiToolType.getActiveTool(player);
-        if (tool == null) {
+        if (tool == null || isToolUnavailable(player, tool)) {
             return;
         }
         BlockState state = event.getState();
@@ -323,7 +498,7 @@ public class KiToolEvents {
         }
         Player player = event.getEntity();
         KiToolType tool = KiToolType.getActiveTool(player);
-        if (tool == null || tool == KiToolType.PICKAXE) {
+        if (tool == null || tool == KiToolType.PICKAXE || isToolUnavailable(player, tool)) {
             return;
         }
         if (event.getFace() == Direction.DOWN && tool != KiToolType.AXE) {
@@ -467,12 +642,53 @@ public class KiToolEvents {
      */
     @SubscribeEvent
     public void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        // Client-side continuous strain feed for indestructible blocks like Bedrock
+        // (Vanilla returns early in getDestroyProgress before firing BreakSpeed on destroySpeed == -1)
+        if (event.player.level().isClientSide) {
+            Player clientPlayer = event.player;
+            if (!clientPlayer.isCreative() && clientPlayer.swinging) {
+                KiToolType active = KiToolType.getActiveTool(clientPlayer);
+                if (active != null) {
+                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
+                        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                        if (mc.player == clientPlayer && mc.hitResult instanceof BlockHitResult bhr
+                                && mc.hitResult.getType() == HitResult.Type.BLOCK) {
+                            BlockPos targetPos = bhr.getBlockPos();
+                            BlockState targetState = clientPlayer.level().getBlockState(targetPos);
+                            if (isIndestructibleBlock(clientPlayer.level(), targetPos, targetState)) {
+                                KiToolStrainState.triggerStrain(clientPlayer, active);
+                            }
+                        }
+                    });
+                }
+            }
+            return;
+        }
+        if (!(event.player instanceof ServerPlayer player)) {
             return;
         }
         KiToolType active = KiToolType.getActiveTool(player);
+        KiToolType prev = LAST_ACTIVE_TOOL.get(player.getUUID());
+        if (active != prev) {
+            triggerServerMaterialize(player, active, KiToolType.getStatsData(player));
+        }
         if (active == null) {
             return;
+        }
+        // Server-side continuous strain feed while player keeps swinging at Bedrock / indestructible blocks
+        if (!player.isCreative() && player.swinging) {
+            BlockPos indPos = LAST_INDESTRUCTIBLE_POS.get(player.getUUID());
+            if (indPos != null) {
+                if (player.distanceToSqr(indPos.getX() + 0.5, indPos.getY() + 0.5, indPos.getZ() + 0.5) <= 49.0
+                        && isIndestructibleBlock(player.level(), indPos, player.level().getBlockState(indPos))) {
+                    recordServerUnbreakableHit(player, active, false);
+                } else {
+                    LAST_INDESTRUCTIBLE_POS.remove(player.getUUID());
+                }
+            }
         }
         // Periodic Low-Ki safety check (every 10 ticks, skipped in Creative)
         if (!player.isCreative()
@@ -528,5 +744,9 @@ public class KiToolEvents {
         UUID id = event.getEntity().getUUID();
         LAST_COMBAT_TICK.remove(id);
         LAST_SWITCH_TICK.remove(id);
+        LAST_ACTIVE_TOOL.remove(id);
+        READY_AT_TICK.remove(id);
+        SERVER_STRAIN.remove(id);
+        LAST_INDESTRUCTIBLE_POS.remove(id);
     }
 }

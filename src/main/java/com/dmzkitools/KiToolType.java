@@ -149,6 +149,52 @@ public enum KiToolType {
     }
 
     /**
+     * Power Release limiter & over-release bonus multiplier:
+     *  - Below 100% release: scales down proportionally (e.g. 50% release -> 0.50x, min floor 0.15x)
+     *  - At 100% release: 1.00x baseline
+     *  - Above 100% (e.g. Potential Unlock up to 150%): up to 1.0 + powerReleaseMaxBonusPercent/100 (default 1.50x)
+     */
+    public static float getPowerReleaseMultiplier(StatsData data) {
+        if (data == null || !KiToolsCommonConfig.ENABLE_POWER_RELEASE_SCALING.get()) {
+            return 1.0f;
+        }
+        int release = Math.max(0, data.getResources().getPowerRelease());
+        float maxMult = 1.0f + (KiToolsCommonConfig.POWER_RELEASE_MAX_BONUS_PERCENT.get() / 100.0f);
+        float raw = release / 100.0f;
+        return Math.max(0.15f, Math.min(maxMult, raw));
+    }
+
+    /**
+     * Capped logarithmic transformation & stack-form mining speed multiplier:
+     *  - Base form (1x): 1.00x
+     *  - 2x form (e.g. Kaioken x2): ~1.12x
+     *  - 4x form (e.g. SSJ): ~1.24x
+     *  - 8x form (e.g. SSJ2/3): ~1.36x
+     *  - 16x+ (God / Blue / UI / modded forms): smoothly capped at 1.0 + transformMaxSpeedBonusPercent/100 (default 1.50x)
+     */
+    public static float getTransformationSpeedMultiplier(StatsData data) {
+        if (data == null || !KiToolsCommonConfig.ENABLE_TRANSFORM_SPEED_BONUS.get()) {
+            return 1.0f;
+        }
+        if (!data.getCharacter().hasActiveForm() && !data.getCharacter().hasActiveStackForm()) {
+            return 1.0f;
+        }
+        double formMult = Math.max(1.0, Math.max(
+                data.getFormMultiplier("PWR"),
+                data.getFormMultiplier("STR")));
+        double stackMult = Math.max(1.0, Math.max(
+                data.getStackFormMultiplier("PWR"),
+                data.getStackFormMultiplier("STR")));
+        double combined = formMult * stackMult;
+        if (combined <= 1.01) {
+            return 1.0f;
+        }
+        double maxBonus = KiToolsCommonConfig.TRANSFORM_MAX_SPEED_BONUS_PERCENT.get() / 100.0;
+        double bonus = Math.min(maxBonus, (Math.log(combined) / Math.log(2.0)) * 0.12);
+        return (float) (1.0 + Math.max(0.0, bonus));
+    }
+
+    /**
      * Inverted Ki cost formula:
      * - Higher kimanipulation (1..10) INCREASES Ki consumption per block (higher power/efficiency = higher drain).
      * - Higher kicontrol (2..5) REDUCES Ki Tool consumption by 17.5% per level above 1 (up to -70% at Lv 5).
@@ -171,6 +217,20 @@ public enum KiToolType {
             return 0.0f;
         }
         return Math.max(1.0f, base * manipMultiplier * controlMultiplier * mult);
+    }
+
+    /**
+     * Duration (in game ticks, 20 ticks = 1 second) for the lightsaber-style Ki Tool
+     * materialization animation when manifesting or switching tools.
+     * Scales smoothly with Ki Manipulation:
+     *  Lv 1  -> 11 ticks (550 ms)
+     *  Lv 5  ->  7 ticks (350 ms)
+     *  Lv 9  ->  3 ticks (150 ms)
+     *  Lv 10 ->  2 ticks (100 ms, nearly instantaneous)
+     */
+    public static int getMaterializeTicks(StatsData data) {
+        int lvl = Math.max(1, Math.min(getManipulationLevel(data), 10));
+        return Math.max(2, 12 - lvl);
     }
 
     public static boolean hasEnoughKi(StatsData data, float cost) {

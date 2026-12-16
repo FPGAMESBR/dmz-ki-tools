@@ -18,5 +18,8 @@
   "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - Cambio Automático",
   "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - Desactivar en Combate",
   "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - Desactivar con Ki Bajo",
-  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - Estilo de Punta"
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - Estilo de Punta",
+  "gui.dragonminez.config.kiToolsSounds": "Ki Tools - Sonidos de Herramientas",
+  "gui.dragonminez.config.kiToolsPowerReleaseScale": "Ki Tools - Escalado por Power Release",
+  "gui.dragonminez.config.kiToolsTransformBonus": "Ki Tools - Bono de Transformación"
 }

@@ -163,6 +163,41 @@ public final class KiToolInfusionData {
     }
 
     /**
+     * Recharges/stabilizes an already-enchanted Ki Tool's active timer by addMinutes (capped at its
+     * current effective maximum duration).
+     * Returns:
+     *  -2 if the tool is not enchanted
+     *  -1 if the enchantment timer is infinite
+     *   0 if the timer is already at maximum
+     *  >0 = actual added ticks
+     */
+    public static int stabilizeTimer(ServerPlayer player, KiToolType tool, int addMinutes, StatsData data) {
+        if (player == null || tool == null || !isEnchanted(player, tool)) {
+            return -2;
+        }
+        if (!KiToolsCommonConfig.ENABLE_ENCHANT_TIMER.get() || isInfinite(player, tool)) {
+            return -1;
+        }
+        CompoundTag root = getRoot(player);
+        CompoundTag entry = root.getCompound(tool.getId());
+        int currentTicks = Math.max(0, entry.getInt("ticks"));
+        int maxTicks = computeEffectiveDurationMinutes(data, getEnchantments(player, tool)) * 60 * 20;
+        if (maxTicks <= 0) {
+            maxTicks = Math.max(1, entry.getInt("maxTicks"));
+        }
+        if (currentTicks >= maxTicks) {
+            return 0;
+        }
+        int addTicks = Math.max(1, addMinutes) * 60 * 20;
+        int nextTicks = Math.min(maxTicks, currentTicks + addTicks);
+        int actualAdded = nextTicks - currentTicks;
+        entry.putInt("ticks", nextTicks);
+        entry.putInt("maxTicks", maxTicks);
+        sync(player);
+        return actualAdded;
+    }
+
+    /**
      * Clears all active enchantments and timer from the given Ki Tool (used by Refined Ki Crystal).
      */
     public static boolean clearInfusion(ServerPlayer player, KiToolType tool) {

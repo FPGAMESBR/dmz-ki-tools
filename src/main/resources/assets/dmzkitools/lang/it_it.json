@@ -54,5 +54,13 @@
   "msg.dmzkitools.disabled_combat": "Strumento Ki disattivato (In combattimento).",
   "gui.dmzkitools.tip_style.0": "Normale",
   "gui.dmzkitools.tip_style.1": "Lancia",
-  "gui.dmzkitools.tip_style.2": "Ago"
+  "gui.dmzkitools.tip_style.2": "Ago",
+  "msg.dmzkitools.requires_manipulation": "Richiede Manipolazione Ki Lv. %d per scavare %s!",
+  "msg.dmzkitools.stabilized": "%s stabilizzato (+%d min, +%d Ki)!",
+  "msg.dmzkitools.stabilize_already_max": "Il timer di incantamento di %s è già al massimo!",
+  "msg.dmzkitools.stabilize_infinite": "Il timer di incantamento è già permanente!",
+  "tooltip.dmzkitools.ki_crystal.stabilize": "Maiusc + Tasto destro: Ricarica incantamento attivo (+%s–%s min).",
+  "jei.dmzkitools.ki_crystal.info": "Ottenuto dai Minerali di Ki Cristallizzato (scala con Fortuna).\n\n• Tasto destro (Non incantato): Ripristina 20–200 Ki.\n• Maiusc + Tasto destro: Ricarica il timer dello Strumento Ki incantato (+3–10 min).\n• Incantalo al Tavolo o Incudine e usa Tasto destro per infonderlo nel tuo Strumento Ki.",
+  "jei.dmzkitools.refined_ki_crystal.info": "Creato con 4 Cristalli di Ki (2×2). Non incantabile.\n\n• Tasto destro: Rimuove tutti gli incantamenti dallo Strumento Ki e ripristina 200–600 Ki.",
+  "jei.dmzkitools.ki_ores.info": "Giacimenti rari in superficie (1–3 blocchi) in Overworld, Rocky Canyon, Namek, 3 livelli del Makai, Aldilà e dimensioni moddate. Rilascia Cristallo di Ki (Fortuna / Tocco di velluto)."
 }

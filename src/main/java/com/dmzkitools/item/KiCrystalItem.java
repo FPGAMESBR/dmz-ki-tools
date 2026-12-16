@@ -94,8 +94,51 @@ public class KiCrystalItem extends Item {
 
         Map<Enchantment, Integer> allEnchants = EnchantmentHelper.getEnchantments(stack);
 
-        // Mode 1: Unenchanted Ki Crystal -> Consume as Ki Battery
+        // Mode 1: Unenchanted Ki Crystal -> Shift+Right-Click stabilizes active enchanted tool timer; normal Right-Click = Ki Battery
         if (allEnchants.isEmpty()) {
+            if (player.isShiftKeyDown()) {
+                KiToolType selectedTool = KiToolType.fromId(data.getStatus().getKiWeaponType());
+                if (selectedTool != null && KiToolInfusionData.isEnchanted(player, selectedTool)) {
+                    Component toolName = Component.translatable("skill.dragonminez.kiweapon." + selectedTool.getId());
+                    if (!KiToolsCommonConfig.ENABLE_ENCHANT_TIMER.get() || KiToolInfusionData.isInfinite(player, selectedTool)) {
+                        if (!level.isClientSide) {
+                            player.displayClientMessage(
+                                    Component.translatable("msg.dmzkitools.stabilize_infinite").withStyle(ChatFormatting.YELLOW),
+                                    true);
+                        }
+                        return InteractionResultHolder.fail(stack);
+                    }
+                    if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+                        int minM = KiToolsCommonConfig.KI_CRYSTAL_STABILIZE_MIN_MINUTES.get();
+                        int maxM = Math.max(minM, KiToolsCommonConfig.KI_CRYSTAL_STABILIZE_MAX_MINUTES.get());
+                        int rolledMin = minM + (maxM > minM ? level.getRandom().nextInt(maxM - minM + 1) : 0);
+                        int addedTicks = KiToolInfusionData.stabilizeTimer(serverPlayer, selectedTool, rolledMin, data);
+                        if (addedTicks <= 0) {
+                            player.displayClientMessage(
+                                    Component.translatable("msg.dmzkitools.stabilize_already_max", toolName)
+                                            .withStyle(ChatFormatting.YELLOW),
+                                    true);
+                            return InteractionResultHolder.fail(stack);
+                        }
+                        int kiGain = rollKiGain(level);
+                        data.getResources().addEnergy(kiGain);
+                        if (!player.isCreative()) {
+                            stack.shrink(1);
+                        }
+                        int addedMins = Math.max(1, (int) Math.round(addedTicks / (60.0 * 20.0)));
+                        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.95f, 1.45f);
+                        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.45f, 1.25f);
+                        player.displayClientMessage(
+                                Component.translatable("msg.dmzkitools.stabilized", toolName, addedMins, kiGain)
+                                        .withStyle(ChatFormatting.AQUA),
+                                true);
+                    }
+                    return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+                }
+            }
+
             if (!level.isClientSide) {
                 int kiGain = rollKiGain(level);
                 data.getResources().addEnergy(kiGain);
@@ -175,6 +218,12 @@ public class KiCrystalItem extends Item {
         tooltip.add(Component.translatable("tooltip.dmzkitools.ki_crystal.ki_range", min, max)
                 .withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("tooltip.dmzkitools.ki_crystal.line1").withStyle(ChatFormatting.GRAY));
+        if (KiToolsCommonConfig.ENABLE_ENCHANT_TIMER.get()) {
+            int sMin = KiToolsCommonConfig.KI_CRYSTAL_STABILIZE_MIN_MINUTES.get();
+            int sMax = Math.max(sMin, KiToolsCommonConfig.KI_CRYSTAL_STABILIZE_MAX_MINUTES.get());
+            tooltip.add(Component.translatable("tooltip.dmzkitools.ki_crystal.stabilize", sMin, sMax)
+                    .withStyle(ChatFormatting.DARK_AQUA));
+        }
 
         // Dynamic client-side duration preview based on the player's current skills
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {

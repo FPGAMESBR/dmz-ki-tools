@@ -17,32 +17,59 @@ import org.joml.Vector3f;
 public final class KiToolMeshRenderer {
     private static final float ROD_U_START = 60.0f;
     private static final float ROD_U_END = 61.875f;
+    private static final float ROD_U_HALO_END = 62.30f; // piece 0 (<63.5), lets outer glow fade to <0.0002 inside quad
     private static final float SOLID_U_START = 60.35f;
     private static final float SOLID_U_END = 61.50f;
-    private static final float TINE_U_START = 68.0f;
-    private static final float TINE_U_END = 68.7344f;
+    private static final float TINE_U_START = 80.0f;     // piece 5 = true tapered CLAW_TINE_LEN (0.7344, r0=0.05 -> r1=0)
+    private static final float TINE_U_END = 80.7344f;
+    private static final float TINE_U_HALO_END = 81.16f; // lets tine outer glow fade smoothly to <0.0002 inside quad
     private static final float V_HALF = 0.34f;
+    private static final float V_HALF_HALO = 0.42f;
+    private static final float V_HALO_SCALE = V_HALF_HALO / V_HALF;
     private static final float SHEET_V_HALF = 0.24f;
 
-    // Per-draw-call Ki tip strain state (when striking a block above current Ki Manipulation harvest tier)
+    // Per-draw-call animation state:
+    //  - Lightsaber materialization growth frontier (activeMaterialize: 0..1)
+    //  - Ki tip strain bend/flicker (activeStrain: 0..1)
+    //  - Shattered tip integrity & reform (activeTipIntegrity: 0.18..1.0)
+    //  - Transformation charge bottom-to-top color sweep (activeTransformSweep: 0..1)
     private static float activeStrain = 0.0f;
+    private static float activeGripX = 0.0f;
     private static float activeGripY = 0.0f;
     private static float activeGripZ = 0.0f;
     private static float activeStrainTime = 0.0f;
     private static KiToolType activeTool = KiToolType.PICKAXE;
-
-    private KiToolMeshRenderer() {}
-
-    public static void renderTool(Matrix4f pose, VertexConsumer vc, KiToolType tool,
-                                  int visualTier, boolean enchanted,
-                                  Vector3f grip, float[] rgb, float seed) {
-        renderTool(pose, vc, tool, visualTier, enchanted, grip, rgb, seed, 0.0f);
-    }
-
+    private static float activeMaterialize = 1.0f;
+    private static float activeGrowMinZ = -10.0f;
+    private static float activeGrowMaxZ = 10.0f;
+    private static float activeTipIntegrity = 1.0f;
     private static int activeTipStyle = 0;
+    private static float activeTransformSweep = 0.0f;
+    private static float[] activeTransformRgb = null;
+    private static float activeSweepBottomZ = 0.4f;
+    private static float activeSweepSpan = 1.4f;
+    private static boolean activeIsEnchantWrap = false;
+    private static boolean activeExpiringSoon = false;
+    private static boolean activeSurge = false;
 
     private static void refreshTipUv() {
         activeTipStyle = KiToolsClientConfig.TIP_STYLE.get();
+    }
+
+    private static float getFrontTipOffsetZ(KiToolType tool, int tier) {
+        if (tool == KiToolType.SHOVEL) {
+            return switch (tier) {
+                case 1 -> -0.92f;
+                case 2, 3 -> -0.98f;
+                default -> -1.14f;
+            };
+        }
+        return switch (tier) {
+            case 1 -> -0.92f;
+            case 2 -> -1.06f;
+            case 3 -> -1.14f;
+            default -> -1.32f;
+        };
     }
 
     /**
@@ -54,7 +81,7 @@ public final class KiToolMeshRenderer {
     private static void drawPickBeak(Matrix4f pose, VertexConsumer vc, Vector3f[] pts, float[] normalWidths,
                                      float[] rgb, float seed) {
         if (activeTipStyle == 1) {
-            // Spearhead: subtle compact flare near the tip, then crisp diamond point with soft aura fade
+            // Spearhead: subtle compact flare near the tip, then crisp diamond point with seamless glow skirt
             float[] spearW = normalWidths.clone();
             int n = spearW.length;
             if (n >= 3) {
@@ -63,9 +90,9 @@ public final class KiToolMeshRenderer {
             } else if (n == 2) {
                 spearW[1] = 0.022f;
             }
-            drawContinuousCurve(pose, vc, pts, spearW, SOLID_U_START, ROD_U_END, V_HALF, rgb, seed);
+            drawContinuousCurveWithTipHalo(pose, vc, pts, spearW, SOLID_U_START, ROD_U_END, ROD_U_HALO_END, rgb, seed);
         } else if (activeTipStyle == 2) {
-            // Needle: sleek continuous razor taper from base to fine point with soft aura fade
+            // Needle: sleek continuous razor taper from base to fine point with seamless glow skirt
             float[] needleW = new float[normalWidths.length];
             int n = needleW.length;
             float baseW = normalWidths[0] * 0.85f;
@@ -73,39 +100,136 @@ public final class KiToolMeshRenderer {
                 float t = n > 1 ? (i / (float) (n - 1)) : 1.0f;
                 needleW[i] = baseW * (1.0f - t) + 0.022f * t;
             }
-            drawContinuousCurve(pose, vc, pts, needleW, SOLID_U_START, ROD_U_END, V_HALF, rgb, seed);
+            drawContinuousCurveWithTipHalo(pose, vc, pts, needleW, SOLID_U_START, ROD_U_END, ROD_U_HALO_END, rgb, seed);
         } else {
-            // Normal (Default): clean classic Ki pickaxe bar fading smoothly into ROD_U_END (no hard aura cutoff!)
-            drawContinuousCurve(pose, vc, pts, normalWidths, SOLID_U_START, ROD_U_END, V_HALF, rgb, seed);
+            // Normal (Default): clean classic Ki pickaxe bar with full halo skirt so glow fades to 0 inside the quad
+            drawContinuousCurveWithTipHalo(pose, vc, pts, normalWidths, SOLID_U_START, ROD_U_END, ROD_U_HALO_END, rgb, seed);
         }
+    }
+
+    private KiToolMeshRenderer() {}
+
+    public static void renderTool(Matrix4f pose, VertexConsumer vc, KiToolType tool,
+                                  int visualTier, boolean enchanted,
+                                  Vector3f grip, float[] rgb, float seed) {
+        renderTool(pose, vc, tool, visualTier, enchanted, grip, rgb, seed, 0.0f, 1.0f, 1.0f, -1.0f, 0L, 0.0f, null);
     }
 
     public static void renderTool(Matrix4f pose, VertexConsumer vc, KiToolType tool,
                                   int visualTier, boolean enchanted,
                                   Vector3f grip, float[] rgb, float seed, float strain) {
+        renderTool(pose, vc, tool, visualTier, enchanted, grip, rgb, seed, strain, 1.0f, 1.0f, -1.0f, 0L, 0.0f, null);
+    }
+
+    public static void renderTool(Matrix4f pose, VertexConsumer vc, KiToolType tool,
+                                  int visualTier, boolean enchanted,
+                                  Vector3f grip, float[] rgb, float seed,
+                                  float strain, float materializeProgress,
+                                  float tipIntegrity, float shardAgeSec, long shatterSeed) {
+        renderTool(pose, vc, tool, visualTier, enchanted, grip, rgb, seed,
+                strain, materializeProgress, tipIntegrity, shardAgeSec, shatterSeed, 0.0f, null);
+    }
+
+    public static void renderTool(Matrix4f pose, VertexConsumer vc, KiToolType tool,
+                                  int visualTier, boolean enchanted,
+                                  Vector3f grip, float[] rgb, float seed,
+                                  float strain, float materializeProgress,
+                                  float tipIntegrity, float shardAgeSec, long shatterSeed,
+                                  float transformSweep, float[] transformRgb) {
+        renderTool(pose, vc, tool, visualTier, enchanted, grip, rgb, seed,
+                strain, materializeProgress, tipIntegrity, shardAgeSec, shatterSeed,
+                transformSweep, transformRgb, false, false);
+    }
+
+    public static void renderTool(Matrix4f pose, VertexConsumer vc, KiToolType tool,
+                                  int visualTier, boolean enchanted,
+                                  Vector3f grip, float[] rgb, float seed,
+                                  float strain, float materializeProgress,
+                                  float tipIntegrity, float shardAgeSec, long shatterSeed,
+                                  float transformSweep, float[] transformRgb,
+                                  boolean expiringSoon, boolean surgeActive) {
         refreshTipUv();
+        int tier = Math.max(1, Math.min(4, visualTier));
+        float buttZ = getButtOffsetZ(tool, tier);
+        float tipLen = 0.13f + tier * 0.02f;
+        float frontTipZ = getFrontTipOffsetZ(tool, tier);
+
         activeStrain = Math.max(0.0f, Math.min(1.0f, strain));
+        activeGripX = grip.x;
         activeGripY = grip.y;
         activeGripZ = grip.z;
         activeTool = tool;
         activeStrainTime = (float) ((System.currentTimeMillis() & 0xFFFFFFFL) * 0.001);
+        activeMaterialize = Math.max(0.0f, Math.min(1.0f, materializeProgress));
+        activeTipIntegrity = Math.max(0.15f, Math.min(1.0f, tipIntegrity));
+        activeTransformSweep = (transformRgb != null) ? Math.max(0.0f, Math.min(1.0f, transformSweep)) : 0.0f;
+        activeTransformRgb = transformRgb;
+        activeSweepBottomZ = grip.z + buttZ + tipLen;
+        activeSweepSpan = Math.max(0.40f, (buttZ + tipLen) - frontTipZ);
+        activeIsEnchantWrap = false;
+        activeExpiringSoon = expiringSoon;
+        activeSurge = surgeActive;
+
+        if (activeMaterialize < 0.999f) {
+            float pommelP = Math.min(1.0f, activeMaterialize * 1.9f);
+            activeGrowMinZ = grip.z + 0.04f + (frontTipZ - 0.10f) * activeMaterialize;
+            activeGrowMaxZ = grip.z - 0.04f + (buttZ + tipLen + 0.08f) * pommelP;
+        } else {
+            activeGrowMinZ = -10.0f;
+            activeGrowMaxZ = 10.0f;
+        }
+
         try {
-            int tier = Math.max(1, Math.min(4, visualTier));
-            switch (tool) {
-                case PICKAXE -> renderPickaxe(pose, vc, tier, grip, rgb, seed);
-                case AXE -> renderAxe(pose, vc, tier, grip, rgb, seed);
-                case SHOVEL -> renderShovel(pose, vc, tier, grip, rgb, seed);
-                case HOE -> renderHoe(pose, vc, tier, grip, rgb, seed);
+            if (activeMaterialize > 0.02f) {
+                switch (tool) {
+                    case PICKAXE -> renderPickaxe(pose, vc, tier, grip, rgb, seed);
+                    case AXE -> renderAxe(pose, vc, tier, grip, rgb, seed);
+                    case SHOVEL -> renderShovel(pose, vc, tier, grip, rgb, seed);
+                    case HOE -> renderHoe(pose, vc, tier, grip, rgb, seed);
+                }
+                // Solid tapered Ki pommel tip on ALL 4 tiers
+                drawPommelTip(pose, vc, grip, buttZ, tier, rgb, seed);
+                if (enchanted) {
+                    float neckZ = getNeckStopOffsetZ(tool, tier);
+                    activeIsEnchantWrap = true;
+                    drawEnchantedWrap(pose, vc, grip, buttZ, neckZ, tier, rgb, seed);
+                    activeIsEnchantWrap = false;
+                }
+                // Bright lightsaber leading-edge ignition flare while the Ki construct is shooting out
+                if (activeMaterialize > 0.04f && activeMaterialize < 0.95f) {
+                    float flareZ = activeGrowMinZ;
+                    float savedMat = activeMaterialize;
+                    activeMaterialize = 1.0f;
+                    float flareR = 0.085f * (1.0f - savedMat * 0.35f);
+                    float[] flareRgb = new float[]{
+                            Math.min(1.0f, rgb[0] * 0.6f + 0.45f),
+                            Math.min(1.0f, rgb[1] * 0.6f + 0.45f),
+                            Math.min(1.0f, rgb[2] * 0.6f + 0.45f)
+                    };
+                    drawEnergyRing(pose, vc, new Vector3f(grip.x, grip.y, flareZ), flareR, 0.055f,
+                            activeStrainTime * 5.0f, flareRgb, seed);
+                    activeMaterialize = savedMat;
+                }
             }
-            float buttZ = getButtOffsetZ(tool, tier);
-            // Solid tapered Ki pommel tip on ALL 4 tiers so the handle never ends flat and enchanted crystals sit flush
-            drawPommelTip(pose, vc, grip, buttZ, tier, rgb, seed);
-            if (enchanted) {
+
+            // Flying crystalline Ki shards when the tip shatters after stubbornly hitting an unbreakable-tier block
+            if (shardAgeSec >= 0.0f && shardAgeSec < KiToolStrainState.SHARD_LIFETIME_SEC) {
+                activeStrain = 0.0f;
+                activeMaterialize = 1.0f;
+                activeTipIntegrity = 1.0f;
+                activeIsEnchantWrap = false;
                 float neckZ = getNeckStopOffsetZ(tool, tier);
-                drawEnchantedWrap(pose, vc, grip, buttZ, neckZ, tier, rgb, seed);
+                drawShatterShards(pose, vc, grip, tool, neckZ, shardAgeSec, shatterSeed, enchanted, rgb, seed);
             }
         } finally {
             activeStrain = 0.0f;
+            activeMaterialize = 1.0f;
+            activeTipIntegrity = 1.0f;
+            activeTransformSweep = 0.0f;
+            activeTransformRgb = null;
+            activeIsEnchantWrap = false;
+            activeExpiringSoon = false;
+            activeSurge = false;
         }
     }
 
@@ -115,8 +239,8 @@ public final class KiToolMeshRenderer {
         float baseW = 0.16f + tier * 0.015f;
         Vector3f base = new Vector3f(grip.x, grip.y, grip.z + buttOffsetZ - 0.02f);
         Vector3f tip = new Vector3f(grip.x, grip.y, grip.z + buttOffsetZ + tipLen);
-        drawContinuousCurve(pose, vc, new Vector3f[]{base, tip}, new float[]{baseW, 0.055f},
-                TINE_U_START, TINE_U_END, V_HALF, rgb, seed);
+        drawContinuousCurveWithTipHalo(pose, vc, new Vector3f[]{base, tip}, new float[]{baseW, 0.055f},
+                TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
     }
 
     private static float getButtOffsetZ(KiToolType tool, int tier) {
@@ -380,9 +504,9 @@ public final class KiToolMeshRenderer {
         drawContinuousCurve(pose, vc, new Vector3f[]{pommel, head}, new float[]{0.23f, 0.24f},
                 ROD_U_START, ROD_U_END, V_HALF, rgb, seed);
 
-        drawContinuousCurve(pose, vc,
+        drawContinuousCurveWithTipHalo(pose, vc,
                 new Vector3f[]{head, new Vector3f(head.x, head.y, head.z - 0.28f)},
-                new float[]{0.24f, 0.12f}, TINE_U_START, TINE_U_END, V_HALF, rgb, seed);
+                new float[]{0.24f, 0.12f}, TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
 
         Vector3f[] spine = {
                 new Vector3f(head.x, head.y + 0.02f, head.z - 0.08f),
@@ -455,9 +579,9 @@ public final class KiToolMeshRenderer {
                     new Vector3f(neck.x, neck.y - 0.01f, neck.z - 0.42f)
             };
             drawSolidBladePrism(pose, vc, topEdge, bottomEdge, 0.028f, rgb, seed);
-            drawContinuousCurve(pose, vc,
+            drawContinuousCurveWithTipHalo(pose, vc,
                     new Vector3f[]{neck, new Vector3f(neck.x, neck.y, neck.z - 0.44f)},
-                    new float[]{0.18f, 0.10f}, TINE_U_START, TINE_U_END, V_HALF, rgb, seed);
+                    new float[]{0.18f, 0.10f}, TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
             return;
         }
 
@@ -508,12 +632,12 @@ public final class KiToolMeshRenderer {
         };
         drawSolidBladePrism(pose, vc, topEdge, bottomEdge, 0.034f, rgb, seed);
 
-        drawContinuousCurve(pose, vc,
+        drawContinuousCurveWithTipHalo(pose, vc,
                 new Vector3f[]{neck, new Vector3f(neck.x, neck.y + 0.30f, neck.z + 0.06f)},
-                new float[]{0.18f, 0.11f}, TINE_U_START, TINE_U_END, V_HALF, rgb, seed);
-        drawContinuousCurve(pose, vc,
+                new float[]{0.18f, 0.11f}, TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
+        drawContinuousCurveWithTipHalo(pose, vc,
                 new Vector3f[]{neck, new Vector3f(neck.x, neck.y - 0.30f, neck.z + 0.06f)},
-                new float[]{0.18f, 0.11f}, TINE_U_START, TINE_U_END, V_HALF, rgb, seed);
+                new float[]{0.18f, 0.11f}, TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
 
         drawEnergyRing(pose, vc, new Vector3f(neck.x, neck.y, neck.z + 0.10f), 0.13f, 0.08f, 0.0f, rgb, seed);
     }
@@ -523,15 +647,27 @@ public final class KiToolMeshRenderer {
     private static void renderHoe(Matrix4f pose, VertexConsumer vc, int tier,
                                   Vector3f grip, float[] rgb, float seed) {
         if (tier <= 1) {
-            // Tier 1 (Lv 1-2): Raw minimalist L-shaped tine hoe
+            // Tier 1 (Lv 1-2): Clean minimalist flat farming hoe blade with smooth top cap
             Vector3f butt = new Vector3f(grip.x, grip.y, grip.z + 0.32f);
-            Vector3f head = new Vector3f(grip.x, grip.y, grip.z - 0.84f);
+            Vector3f head = new Vector3f(grip.x, grip.y, grip.z - 0.82f);
             drawContinuousCurve(pose, vc, new Vector3f[]{butt, head}, new float[]{0.18f, 0.18f},
                     ROD_U_START, ROD_U_END, V_HALF, rgb, seed);
 
-            drawPickBeak(pose, vc,
-                    new Vector3f[]{head, new Vector3f(head.x, head.y - 0.24f, head.z), new Vector3f(head.x, head.y - 0.38f, head.z)},
-                    new float[]{0.19f, 0.16f, 0.12f}, rgb, seed);
+            // Smooth tapered top cap so the handle end never shows a hard diagonal seam
+            drawContinuousCurveWithTipHalo(pose, vc,
+                    new Vector3f[]{new Vector3f(head.x, head.y, head.z + 0.04f), new Vector3f(head.x, head.y, head.z - 0.08f)},
+                    new float[]{0.15f, 0.08f}, TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
+
+            // Compact flat farming hoe blade extending cleanly downward (-Y) with slight hoe rake angle
+            Vector3f[] leftEdge = {
+                    new Vector3f(head.x - 0.075f, head.y + 0.01f, head.z - 0.01f),
+                    new Vector3f(head.x - 0.095f, head.y - 0.29f, head.z + 0.03f)
+            };
+            Vector3f[] rightEdge = {
+                    new Vector3f(head.x + 0.075f, head.y + 0.01f, head.z - 0.01f),
+                    new Vector3f(head.x + 0.095f, head.y - 0.29f, head.z + 0.03f)
+            };
+            drawSolidBladePrism(pose, vc, leftEdge, rightEdge, 0.025f, rgb, seed);
             return;
         }
 
@@ -553,9 +689,9 @@ public final class KiToolMeshRenderer {
             drawSolidBladePrism(pose, vc, leftEdge, rightEdge, 0.028f, rgb, seed);
 
             // Short top spur (+Y)
-            drawContinuousCurve(pose, vc,
+            drawContinuousCurveWithTipHalo(pose, vc,
                     new Vector3f[]{head, new Vector3f(head.x, head.y + 0.16f, head.z + 0.03f)},
-                    new float[]{0.16f, 0.10f}, TINE_U_START, TINE_U_END, V_HALF, rgb, seed);
+                    new float[]{0.16f, 0.10f}, TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
             return;
         }
 
@@ -602,12 +738,12 @@ public final class KiToolMeshRenderer {
         };
         drawSolidBladePrism(pose, vc, leftEdge, rightEdge, 0.036f, rgb, seed);
 
-        drawContinuousCurve(pose, vc,
+        drawContinuousCurveWithTipHalo(pose, vc,
                 new Vector3f[]{new Vector3f(head.x - 0.08f, head.y, head.z), new Vector3f(head.x - 0.12f, head.y + 0.24f, head.z + 0.05f)},
-                new float[]{0.16f, 0.10f}, TINE_U_START, TINE_U_END, V_HALF, rgb, seed);
-        drawContinuousCurve(pose, vc,
+                new float[]{0.16f, 0.10f}, TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
+        drawContinuousCurveWithTipHalo(pose, vc,
                 new Vector3f[]{new Vector3f(head.x + 0.08f, head.y, head.z), new Vector3f(head.x + 0.12f, head.y + 0.24f, head.z + 0.05f)},
-                new float[]{0.16f, 0.10f}, TINE_U_START, TINE_U_END, V_HALF, rgb, seed);
+                new float[]{0.16f, 0.10f}, TINE_U_START, TINE_U_END, TINE_U_HALO_END, rgb, seed);
 
         drawEnergyRing(pose, vc, new Vector3f(head.x, head.y, head.z + 0.14f), 0.13f, 0.08f, 0.0f, rgb, seed);
     }
@@ -665,63 +801,154 @@ public final class KiToolMeshRenderer {
         float zButt = grip.z + buttOffsetZ;
         float zNeck = grip.z + neckStopOffsetZ;
 
-        // 1) Faceted arcane pommel crystal seated flush over the Ki pommel tip (never floating in mid-air)
+        // 1) Faceted arcane pommel crystal seated flush over the Ki pommel tip
+        //    Only emerges once the lightsaber materialization reaches the pommel (never floats in air!)
         float tipLen = 0.13f + tier * 0.02f;
-        float crystalW = 0.11f + tier * 0.012f;
-        Vector3f[] pommelPts = {
-                new Vector3f(grip.x, grip.y, zButt - 0.04f),
-                new Vector3f(grip.x, grip.y, zButt + tipLen * 0.42f),
-                new Vector3f(grip.x, grip.y, zButt + tipLen * 1.05f)
-        };
-        float[] pommelWidths = {crystalW * 0.72f, crystalW, 0.032f};
-        drawContinuousCurve(pose, vc, pommelPts, pommelWidths, TINE_U_START, TINE_U_END, V_HALF, enchRgb, seed);
+        float pommelScale = activeMaterialize < 0.999f
+                ? Math.max(0.0f, Math.min(1.0f, (activeGrowMaxZ - zButt) / Math.max(0.05f, tipLen)))
+                : 1.0f;
+        if (pommelScale > 0.05f) {
+            float crystalW = (0.11f + tier * 0.012f) * pommelScale;
+            Vector3f[] pommelPts = {
+                    new Vector3f(grip.x, grip.y, zButt - 0.04f),
+                    new Vector3f(grip.x, grip.y, zButt + tipLen * 0.42f * pommelScale),
+                    new Vector3f(grip.x, grip.y, zButt + tipLen * 1.05f * pommelScale)
+            };
+            float[] pommelWidths = {crystalW * 0.72f, crystalW, 0.032f * pommelScale};
+            drawContinuousCurveWithTipHalo(pose, vc, pommelPts, pommelWidths,
+                    TINE_U_START, TINE_U_END, TINE_U_HALO_END, enchRgb, seed);
+        }
 
-        // 2) Twin smooth helical arcane ribbons tightly locked onto the bare Ki handle.
-        // Under Ki Strain (hitting a block above current tier), the spiral stays firmly anchored
-        // to the handle and visibly fades/washes out ("desbotada") in sync with the straining tip.
+        // 2) Twin smooth helical arcane ribbons tightly locked onto the materialized part of the Ki handle.
+        //    Grows up along the forming handle during lightsaber materialization (zero floating!),
+        //    visibly fades under Ki Strain, and pulses rapidly when < 1 minute remains on the timer.
         float[] wrapRgb = enchRgb;
+        float expiringPulseW = 1.0f;
+        if (activeExpiringSoon) {
+            float urgency = 0.5f + 0.5f * (float) Math.sin(seconds * 11.5);
+            float pulseScale = 0.42f + 0.85f * urgency;
+            expiringPulseW = 0.85f + 0.30f * urgency;
+            wrapRgb = new float[]{
+                    Math.min(1.0f, enchRgb[0] * pulseScale + 0.12f * urgency),
+                    Math.min(1.0f, enchRgb[1] * pulseScale + 0.08f * urgency),
+                    Math.min(1.0f, enchRgb[2] * pulseScale + 0.08f * urgency)
+            };
+        }
         if (activeStrain > 0.005f) {
-            float lum = enchRgb[0] * 0.299f + enchRgb[1] * 0.587f + enchRgb[2] * 0.114f;
+            float lum = wrapRgb[0] * 0.299f + wrapRgb[1] * 0.587f + wrapRgb[2] * 0.114f;
             float fade = activeStrain * 0.72f;
             float dim = 1.0f - activeStrain * 0.58f;
             wrapRgb = new float[]{
-                    (enchRgb[0] * (1.0f - fade) + lum * fade) * dim,
-                    (enchRgb[1] * (1.0f - fade) + lum * fade) * dim,
-                    (enchRgb[2] * (1.0f - fade) + lum * fade) * dim
+                    (wrapRgb[0] * (1.0f - fade) + lum * fade) * dim,
+                    (wrapRgb[1] * (1.0f - fade) + lum * fade) * dim,
+                    (wrapRgb[2] * (1.0f - fade) + lum * fade) * dim
             };
         }
 
-        int segs = 22;
-        float turns = tier <= 2 ? 1.5f : 2.0f;
-        float helixR = 0.054f + tier * 0.004f;
-        float ribbonW = (0.040f + tier * 0.004f) * (1.0f - activeStrain * 0.28f);
-        float zStart = zButt - 0.03f;
-        float zEnd = zNeck;
-        float flowPhase = (float) ((seconds * 2.8) % (Math.PI * 2.0));
+        float fullStart = zButt - 0.03f;
+        float fullEnd = zNeck;
+        float zStart = activeMaterialize < 0.999f ? Math.min(fullStart, activeGrowMaxZ - 0.02f) : fullStart;
+        float zEnd = activeMaterialize < 0.999f ? Math.max(fullEnd, activeGrowMinZ + 0.02f) : fullEnd;
+        float fullLen = Math.max(0.05f, fullStart - fullEnd);
+        float formedLen = zStart - zEnd;
 
-        for (int strand = 0; strand < 2; strand++) {
-            float phaseOffset = strand * (float) Math.PI;
-            Vector3f[] pts = new Vector3f[segs + 1];
-            float[] widths = new float[segs + 1];
-            for (int i = 0; i <= segs; i++) {
-                float t = i / (float) segs;
-                float angle = phaseOffset + t * turns * (float) (2.0 * Math.PI) - flowPhase;
-                float z = zStart + (zEnd - zStart) * t;
-                float endTaper = (float) Math.sin(t * Math.PI);
-                float r = helixR * (0.72f + 0.28f * endTaper);
-                pts[i] = new Vector3f(
-                        grip.x + (float) Math.cos(angle) * r,
-                        grip.y + (float) Math.sin(angle) * r,
-                        z
-                );
-                widths[i] = ribbonW * (0.55f + 0.45f * endTaper);
+        if (formedLen > 0.06f) {
+            float formedFrac = Math.min(1.0f, formedLen / fullLen);
+            int segs = 22;
+            float turns = (tier <= 2 ? 1.5f : 2.0f) * formedFrac;
+            float helixR = 0.054f + tier * 0.004f;
+            float ribbonW = (0.040f + tier * 0.004f) * (1.0f - activeStrain * 0.28f) * expiringPulseW;
+            float flowSpeed = activeExpiringSoon ? 5.6f : 2.8f;
+            float flowPhase = (float) ((seconds * flowSpeed) % (Math.PI * 2.0));
+
+            for (int strand = 0; strand < 2; strand++) {
+                float phaseOffset = strand * (float) Math.PI;
+                Vector3f[] pts = new Vector3f[segs + 1];
+                float[] widths = new float[segs + 1];
+                for (int i = 0; i <= segs; i++) {
+                    float t = i / (float) segs;
+                    float angle = phaseOffset + t * turns * (float) (2.0 * Math.PI) - flowPhase;
+                    float z = zStart + (zEnd - zStart) * t;
+                    float endTaper = (float) Math.sin(t * Math.PI);
+                    float r = helixR * (0.72f + 0.28f * endTaper);
+                    pts[i] = new Vector3f(
+                            grip.x + (float) Math.cos(angle) * r,
+                            grip.y + (float) Math.sin(angle) * r,
+                            z
+                    );
+                    widths[i] = ribbonW * (0.55f + 0.45f * endTaper);
+                }
+                drawContinuousCurve(pose, vc, pts, widths, SOLID_U_START, SOLID_U_END, V_HALF, wrapRgb, seed);
             }
-            drawContinuousCurve(pose, vc, pts, widths, SOLID_U_START, SOLID_U_END, V_HALF, wrapRgb, seed);
         }
 
-        // 3) Sleek static arcane neck collar firmly anchored beneath the blade/head (fades with the spiral)
-        float collarR = 0.072f + tier * 0.007f;
-        drawEnergyRing(pose, vc, new Vector3f(grip.x, grip.y, zEnd), collarR, 0.048f * (1.0f - activeStrain * 0.25f), 0.0f, wrapRgb, seed);
+        // 3) Sleek static arcane neck collar — only blooms once the forming beam reaches the neck!
+        float collarAppear = activeMaterialize < 0.999f
+                ? Math.max(0.0f, Math.min(1.0f, (zNeck + 0.06f - activeGrowMinZ) / 0.14f))
+                : 1.0f;
+        if (collarAppear > 0.05f) {
+            float collarR = (0.072f + tier * 0.007f) * collarAppear;
+            float collarW = 0.048f * (1.0f - activeStrain * 0.25f) * collarAppear;
+            drawEnergyRing(pose, vc, new Vector3f(grip.x, grip.y, fullEnd), collarR, collarW, 0.0f, wrapRgb, seed);
+        }
+    }
+
+    /**
+     * Renders 9 crisp glowing Ki shards bursting cleanly off the fractured tip using DMZ's native Ki shader
+     * (no weird external particles — pure glowing Ki energy fragments with arc & dissipation).
+     */
+    private static void drawShatterShards(Matrix4f pose, VertexConsumer vc, Vector3f grip,
+                                          KiToolType tool, float neckOffsetZ,
+                                          float ageSec, long shatterSeed,
+                                          boolean enchanted, float[] rgb, float seed) {
+        float lifeFrac = Math.max(0.0f, Math.min(1.0f, ageSec / KiToolStrainState.SHARD_LIFETIME_SEC));
+        float fadeScale = (1.0f - lifeFrac) * (1.0f - lifeFrac * 0.45f);
+        if (fadeScale <= 0.02f) {
+            return;
+        }
+
+        // Exact striking-tip burst origin in tool-local space
+        float ox = grip.x;
+        float oy = (tool == KiToolType.SHOVEL) ? grip.y : (grip.y - 0.36f);
+        float oz = (tool == KiToolType.SHOVEL) ? (grip.z - 0.86f) : (grip.z + neckOffsetZ - 0.16f);
+
+        float[] enchRgb = enchanted ? arcaneEnchantColor(rgb, ageSec * 2.0f) : rgb;
+        java.util.Random rng = new java.util.Random(shatterSeed ^ 0x5A17C9E1L);
+
+        int count = 9;
+        for (int i = 0; i < count; i++) {
+            // Outward radial scatter + light downward gravity arc
+            float vx = (rng.nextFloat() - 0.5f) * 1.45f;
+            float vy = (rng.nextFloat() - 0.35f) * 1.35f;
+            float vz = (rng.nextFloat() - 0.30f) * 1.25f;
+
+            float sx = ox + vx * ageSec;
+            float sy = oy + vy * ageSec - 0.85f * ageSec * ageSec;
+            float sz = oz + vz * ageSec;
+
+            // Tumble direction for the crystal shard prism
+            float spinYaw = rng.nextFloat() * 6.28f + ageSec * (6.0f + rng.nextFloat() * 6.0f);
+            float spinPitch = rng.nextFloat() * 6.28f + ageSec * (5.0f + rng.nextFloat() * 5.0f);
+            float dx = (float) (Math.cos(spinYaw) * Math.cos(spinPitch));
+            float dy = (float) Math.sin(spinPitch);
+            float dz = (float) (Math.sin(spinYaw) * Math.cos(spinPitch));
+
+            float halfLen = (0.065f + rng.nextFloat() * 0.055f) * fadeScale;
+            float shardW = (0.048f + rng.nextFloat() * 0.032f) * fadeScale;
+            float[] col = (enchanted && i < 2) ? enchRgb : rgb;
+
+            // Dim smoothly as shard dissipates into pure Ki
+            float[] dimCol = new float[]{
+                    col[0] * fadeScale,
+                    col[1] * fadeScale,
+                    col[2] * fadeScale
+            };
+
+            Vector3f p0 = new Vector3f(sx - dx * halfLen, sy - dy * halfLen, sz - dz * halfLen);
+            Vector3f p1 = new Vector3f(sx + dx * halfLen, sy + dy * halfLen, sz + dz * halfLen);
+            drawContinuousCurveWithTipHalo(pose, vc, new Vector3f[]{p0, p1}, new float[]{shardW, 0.01f},
+                    SOLID_U_START, ROD_U_END, ROD_U_HALO_END, dimCol, seed);
+        }
     }
 
     private static void drawEnergyRing(Matrix4f pose, VertexConsumer vc, Vector3f center,
@@ -765,6 +992,87 @@ public final class KiToolMeshRenderer {
 
     // ==================== CRISP 3D PRIMITIVES ====================
 
+    /**
+     * Draws a continuous Ki energy curve plus an invisible trailing halo-padding segment beyond the tip
+     * (uTipEnd -> uHaloEnd) and wider V_HALF_HALO margins (with proportionally scaled physical width so core
+     * size stays identical). This guarantees ki_blade.fsh's outer exponential glow halo decays to < 0.0002
+     * strictly INSIDE the quad — eliminating the visible polygon/lighting cutoff at exposed tips.
+     */
+    private static void drawContinuousCurveWithTipHalo(Matrix4f pose, VertexConsumer vc,
+                                                       Vector3f[] pts, float[] halfWidths,
+                                                       float uStart, float uTipEnd, float uHaloEnd,
+                                                       float[] rgb, float seed) {
+        int n = pts.length;
+        if (n < 2) {
+            return;
+        }
+        Vector3f tipDir = new Vector3f(pts[n - 1]).sub(pts[n - 2]);
+        if (tipDir.lengthSquared() < 1e-6f) {
+            tipDir.set(0, 0, -1);
+        } else {
+            tipDir.normalize();
+        }
+
+        Vector3f[] extPts = new Vector3f[n + 1];
+        float[] extW = new float[n + 1];
+        for (int i = 0; i < n; i++) {
+            extPts[i] = pts[i];
+            extW[i] = halfWidths[i] * V_HALO_SCALE;
+        }
+        extPts[n] = new Vector3f(pts[n - 1]).add(new Vector3f(tipDir).mul(0.14f));
+        extW[n] = Math.max(halfWidths[n - 1], 0.10f) * V_HALO_SCALE;
+
+        float[] arcLen = new float[n];
+        arcLen[0] = 0.0f;
+        for (int i = 1; i < n; i++) {
+            arcLen[i] = arcLen[i - 1] + pts[i].distance(pts[i - 1]);
+        }
+        float totalLen = Math.max(arcLen[n - 1], 1e-5f);
+
+        int m = n + 1;
+        Vector3f[] side1 = new Vector3f[m];
+        Vector3f[] side2 = new Vector3f[m];
+        for (int i = 0; i < m; i++) {
+            Vector3f tangent;
+            if (i == 0) {
+                tangent = new Vector3f(extPts[1]).sub(extPts[0]);
+            } else if (i >= n - 1) {
+                tangent = new Vector3f(tipDir);
+            } else {
+                tangent = new Vector3f(extPts[i + 1]).sub(extPts[i - 1]);
+            }
+            if (tangent.lengthSquared() < 1e-6f) {
+                tangent.set(0, 0, -1);
+            } else {
+                tangent.normalize();
+            }
+            Vector3f ref = Math.abs(tangent.x) < 0.9f ? new Vector3f(1, 0, 0) : new Vector3f(0, 1, 0);
+            Vector3f s1 = new Vector3f(tangent).cross(ref).normalize();
+            Vector3f s2 = new Vector3f(tangent).cross(s1).normalize();
+            side1[i] = s1.mul(extW[i]);
+            side2[i] = s2.mul(extW[i]);
+        }
+
+        for (int i = 0; i < n; i++) {
+            float u0 = (i < n - 1) ? (uStart + (uTipEnd - uStart) * (arcLen[i] / totalLen)) : uTipEnd;
+            float u1 = (i < n - 1) ? (uStart + (uTipEnd - uStart) * (arcLen[i + 1] / totalLen)) : uHaloEnd;
+
+            emitDoubleSidedQuad(pose, vc,
+                    new Vector3f(extPts[i]).sub(side1[i]),
+                    new Vector3f(extPts[i]).add(side1[i]),
+                    new Vector3f(extPts[i + 1]).add(side1[i + 1]),
+                    new Vector3f(extPts[i + 1]).sub(side1[i + 1]),
+                    u0, u1, -V_HALF_HALO, V_HALF_HALO, rgb, seed);
+
+            emitDoubleSidedQuad(pose, vc,
+                    new Vector3f(extPts[i]).sub(side2[i]),
+                    new Vector3f(extPts[i]).add(side2[i]),
+                    new Vector3f(extPts[i + 1]).add(side2[i + 1]),
+                    new Vector3f(extPts[i + 1]).sub(side2[i + 1]),
+                    u0, u1, -V_HALF_HALO, V_HALF_HALO, rgb, seed);
+        }
+    }
+
     private static void drawContinuousCurve(Matrix4f pose, VertexConsumer vc,
                                             Vector3f[] pts, float[] halfWidths,
                                             float uStart, float uEnd, float vHalf,
@@ -805,22 +1113,38 @@ public final class KiToolMeshRenderer {
         }
 
         for (int i = 0; i < n - 1; i++) {
-            float u0 = uStart + (uEnd - uStart) * (arcLen[i] / totalLen);
-            float u1 = uStart + (uEnd - uStart) * (arcLen[i + 1] / totalLen);
+            float segLen = arcLen[i + 1] - arcLen[i];
+            int subs = segLen > 0.24f ? Math.min(8, Math.max(2, (int) Math.ceil(segLen / 0.16f))) : 1;
+            float segU0 = uStart + (uEnd - uStart) * (arcLen[i] / totalLen);
+            float segU1 = uStart + (uEnd - uStart) * (arcLen[i + 1] / totalLen);
 
-            emitDoubleSidedQuad(pose, vc,
-                    new Vector3f(pts[i]).sub(side1[i]),
-                    new Vector3f(pts[i]).add(side1[i]),
-                    new Vector3f(pts[i + 1]).add(side1[i + 1]),
-                    new Vector3f(pts[i + 1]).sub(side1[i + 1]),
-                    u0, u1, -vHalf, vHalf, rgb, seed);
+            for (int k = 0; k < subs; k++) {
+                float f0 = k / (float) subs;
+                float f1 = (k + 1) / (float) subs;
+                float u0 = segU0 + (segU1 - segU0) * f0;
+                float u1 = segU0 + (segU1 - segU0) * f1;
 
-            emitDoubleSidedQuad(pose, vc,
-                    new Vector3f(pts[i]).sub(side2[i]),
-                    new Vector3f(pts[i]).add(side2[i]),
-                    new Vector3f(pts[i + 1]).add(side2[i + 1]),
-                    new Vector3f(pts[i + 1]).sub(side2[i + 1]),
-                    u0, u1, -vHalf, vHalf, rgb, seed);
+                Vector3f pa = new Vector3f(pts[i]).lerp(pts[i + 1], f0);
+                Vector3f pb = new Vector3f(pts[i]).lerp(pts[i + 1], f1);
+                Vector3f s1a = new Vector3f(side1[i]).lerp(side1[i + 1], f0);
+                Vector3f s1b = new Vector3f(side1[i]).lerp(side1[i + 1], f1);
+                Vector3f s2a = new Vector3f(side2[i]).lerp(side2[i + 1], f0);
+                Vector3f s2b = new Vector3f(side2[i]).lerp(side2[i + 1], f1);
+
+                emitDoubleSidedQuad(pose, vc,
+                        new Vector3f(pa).sub(s1a),
+                        new Vector3f(pa).add(s1a),
+                        new Vector3f(pb).add(s1b),
+                        new Vector3f(pb).sub(s1b),
+                        u0, u1, -vHalf, vHalf, rgb, seed);
+
+                emitDoubleSidedQuad(pose, vc,
+                        new Vector3f(pa).sub(s2a),
+                        new Vector3f(pa).add(s2a),
+                        new Vector3f(pb).add(s2b),
+                        new Vector3f(pb).sub(s2b),
+                        u0, u1, -vHalf, vHalf, rgb, seed);
+            }
         }
     }
 
@@ -902,7 +1226,54 @@ public final class KiToolMeshRenderer {
         float cg = rgb[1];
         float cb = rgb[2];
 
-        // When striking a block above the player's Ki Manipulation harvest tier:
+        // 1) Lightsaber-style materialization frontier clipping (grows smoothly from grip outward!)
+        if (activeMaterialize < 0.999f) {
+            if (pz < activeGrowMinZ) {
+                pz = activeGrowMinZ;
+                px = activeGripX + (px - activeGripX) * 0.04f;
+                py = activeGripY + (py - activeGripY) * 0.04f;
+            } else {
+                float edgeDist = pz - activeGrowMinZ;
+                if (edgeDist < 0.14f) {
+                    float f = edgeDist / 0.14f;
+                    float pinch = 0.08f + 0.92f * (f * f * (3.0f - 2.0f * f));
+                    px = activeGripX + (px - activeGripX) * pinch;
+                    py = activeGripY + (py - activeGripY) * pinch;
+                }
+            }
+            if (pz > activeGrowMaxZ) {
+                pz = activeGrowMaxZ;
+                px = activeGripX + (px - activeGripX) * 0.05f;
+                py = activeGripY + (py - activeGripY) * 0.05f;
+            }
+        }
+
+        // 2) Shattered tip shearing & smooth Ki re-growth (ONLY on the broken striking beak/edge!)
+        if (activeTipIntegrity < 0.999f) {
+            if (activeTool == KiToolType.SHOVEL) {
+                float maxForward = 0.50f + 0.58f * activeTipIntegrity;
+                float distF = activeGripZ - pz;
+                if (distF > maxForward) {
+                    pz = activeGripZ - maxForward;
+                    px = activeGripX + (px - activeGripX) * 0.25f;
+                    py = activeGripY + (py - activeGripY) * 0.25f;
+                }
+            } else {
+                float distHead = (activeGripZ - pz) - 0.40f;
+                float distDown = activeGripY - py;
+                float maxDown = 0.06f + 0.72f * activeTipIntegrity;
+                if (distHead > 0.0f && distDown > maxDown) {
+                    py = activeGripY - maxDown;
+                    px = activeGripX + (px - activeGripX) * 0.25f;
+                    // Slight jagged fracture brightness along the sheared edge
+                    cr = Math.min(1.0f, cr * 1.15f);
+                    cg = Math.min(1.0f, cg * 1.15f);
+                    cb = Math.min(1.0f, cb * 1.15f);
+                }
+            }
+        }
+
+        // 3) Ki Tip Strain (when striking a block above the player's Ki Manipulation harvest tier)
         // 1) Smooth synchronized sway along the shaft & enchanted spiral (function of pz ONLY -> zero clipping)
         // 2) Tip bend STRICTLY on the front striking beak/edge (-Y side for Pickaxe/Axe/Hoe, front tip for Shovel)
         //    so the rear prong (+Y) stays 100% crisp and untouched!
@@ -944,6 +1315,41 @@ public final class KiToolMeshRenderer {
                 cg *= dim;
                 cb *= dim;
             }
+        }
+
+        // 4) Gradual bottom-to-top transformation color sweep synced to DMZ's charge bar!
+        if (!activeIsEnchantWrap && activeTransformSweep > 0.005f && activeTransformRgb != null) {
+            float alongZ = (activeSweepBottomZ - pz) / activeSweepSpan;
+            float wingExtra = Math.abs(py - activeGripY) * 0.28f / activeSweepSpan;
+            float posT = Math.max(0.0f, Math.min(1.0f, alongZ + wingExtra));
+
+            float front = -0.16f + activeTransformSweep * 1.32f;
+            float band = 0.22f;
+            float raw = Math.max(0.0f, Math.min(1.0f, (posT - (front - band)) / (2.0f * band)));
+            float smooth = raw * raw * (3.0f - 2.0f * raw);
+            float blend = 1.0f - smooth;
+
+            cr = cr + (activeTransformRgb[0] - cr) * blend;
+            cg = cg + (activeTransformRgb[1] - cg) * blend;
+            cb = cb + (activeTransformRgb[2] - cb) * blend;
+
+            // Subtle white-hot energy surge right on the rising transformation wavefront
+            float crestDist = Math.abs(posT - front) / band;
+            if (crestDist < 0.7f) {
+                float crest = (1.0f - crestDist / 0.7f) * 0.14f;
+                cr = Math.min(1.0f, cr + crest);
+                cg = Math.min(1.0f, cg + crest);
+                cb = Math.min(1.0f, cb + crest);
+            }
+        }
+
+        // 5) Ki Surge Overcharge visual intensification (subtle surging energy pulse along the tool)
+        if (!activeIsEnchantWrap && activeSurge) {
+            float surgeWave = 0.5f + 0.5f * (float) Math.sin(activeStrainTime * 14.0f + pz * 9.0f);
+            float boost = 0.10f + 0.14f * surgeWave;
+            cr = Math.min(1.0f, cr + boost);
+            cg = Math.min(1.0f, cg + boost);
+            cb = Math.min(1.0f, cb + boost);
         }
 
         vc.vertex(pose, px, py, pz)

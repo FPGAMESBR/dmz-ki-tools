@@ -54,5 +54,13 @@
   "msg.dmzkitools.disabled_combat": "Herramienta de Ki desactivada (En combate).",
   "gui.dmzkitools.tip_style.0": "Normal",
   "gui.dmzkitools.tip_style.1": "Lanza",
-  "gui.dmzkitools.tip_style.2": "Aguja"
+  "gui.dmzkitools.tip_style.2": "Aguja",
+  "msg.dmzkitools.requires_manipulation": "¡Requiere Manipulación de Ki Nv. %d para picar %s!",
+  "msg.dmzkitools.stabilized": "¡%s estabilizado (+%d min, +%d Ki)!",
+  "msg.dmzkitools.stabilize_already_max": "¡El tiempo de encantamiento de %s ya está al máximo!",
+  "msg.dmzkitools.stabilize_infinite": "¡El temporizador de encantamiento ya es permanente!",
+  "tooltip.dmzkitools.ki_crystal.stabilize": "Shift + Clic Derecho: Recarga el encantamiento activo (+%s–%s min).",
+  "jei.dmzkitools.ki_crystal.info": "Se obtiene de Menas de Ki Cristalizado (escala con Fortuna).\n\n• Clic Derecho (Sin encantar): Restaura Ki aleatorio (20–200).\n• Shift + Clic Derecho: Estabiliza el temporizador de tu Herramienta de Ki encantada (+3–10 min).\n• Encántalo en Mesa de Encantamientos o Yunque y haz Clic Derecho para infundir encantamientos compatibles en tu Herramienta de Ki.",
+  "jei.dmzkitools.refined_ki_crystal.info": "Fabricado con 4 Cristales de Ki (2×2). No se puede encantar.\n\n• Clic Derecho: Elimina todos los encantamientos de tu Herramienta de Ki y restaura 200–600 de Ki.",
+  "jei.dmzkitools.ki_ores.info": "Afloramientos raros en superficie (1–3 menas) en Overworld, Cañón Rocoso, Namek, las 3 capas del Reino Demoníaco (Makai), Otro Mundo y dimensiones de mods. Suelta Cristal de Ki (Fortuna y Toque de Seda)."
 }

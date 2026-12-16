@@ -54,5 +54,13 @@
   "msg.dmzkitools.disabled_combat": "Ki-Werkzeug deaktiviert (Im Kampf).",
   "gui.dmzkitools.tip_style.0": "Normal",
   "gui.dmzkitools.tip_style.1": "Speerspitze",
-  "gui.dmzkitools.tip_style.2": "Nadel"
+  "gui.dmzkitools.tip_style.2": "Nadel",
+  "msg.dmzkitools.requires_manipulation": "Benötigt Ki-Manipulation St. %d für %s!",
+  "msg.dmzkitools.stabilized": "%s stabilisiert (+%d Min., +%d Ki)!",
+  "msg.dmzkitools.stabilize_already_max": "Die Verzauberungsdauer von %s ist bereits maximal!",
+  "msg.dmzkitools.stabilize_infinite": "Die Verzauberungsdauer ist bereits unbegrenzt!",
+  "tooltip.dmzkitools.ki_crystal.stabilize": "Umschalt + Rechtsklick: Lädt aktive Verzauberung auf (+%s–%s Min.).",
+  "jei.dmzkitools.ki_crystal.info": "Droppt von Kristallisierten Ki-Erzen (Glück wirkt).\n\n• Rechtsklick (Unverzaubert): Stellt 20–200 Ki wieder her.\n• Umschalt + Rechtsklick: Lädt den Timer deines verzauberten Ki-Werkzeugs auf (+3–10 Min.).\n• Am Zaubertisch oder Amboss verzaubern und per Rechtsklick auf dein Ki-Werkzeug übertragen.",
+  "jei.dmzkitools.refined_ki_crystal.info": "Aus 4 Ki-Kristallen (2×2) hergestellt. Nicht verzauberbar.\n\n• Rechtsklick: Entfernt alle Verzauberungen deines Ki-Werkzeugs und stellt 200–600 Ki wieder her.",
+  "jei.dmzkitools.ki_ores.info": "Seltene Oberflächen-Vorkommen (1–3 Erze) in Oberwelt, Rocky Canyon, Namek, allen 3 Makai-Ebenen, Jenseits und Mod-Dimensionen. Droppt Ki-Kristall (Glück & Behutsamkeit)."
 }

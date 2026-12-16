@@ -36,6 +36,7 @@ public abstract class ConfigMenuScreenMixin {
     @Unique private static final String KEY_HUD_OFFSET_Y = "config.kiToolsHudOffsetY";
     @Unique private static final String KEY_SHOW_INFINITE = "config.kiToolsShowHudInfinite";
     @Unique private static final String KEY_LOW_TIME_SOUND = "config.kiToolsLowTimeSound";
+    @Unique private static final String KEY_TOOL_SOUNDS = "config.kiToolsSounds";
     @Unique private static final String KEY_TOOL_POSE = "config.kiToolsPose";
     @Unique private static final String KEY_ENCHANT_COLOR = "config.kiToolsEnchantColor";
     @Unique private static final String KEY_TIP_STYLE = "config.kiToolsTipStyle";
@@ -44,6 +45,8 @@ public abstract class ConfigMenuScreenMixin {
     @Unique private static final String KEY_AUTO_SWITCH = "config.kiToolsAutoSwitch";
     @Unique private static final String KEY_DISABLE_COMBAT = "config.kiToolsDisableCombat";
     @Unique private static final String KEY_DISABLE_LOW_KI = "config.kiToolsDisableLowKi";
+    @Unique private static final String KEY_POWER_RELEASE_SCALE = "config.kiToolsPowerReleaseScale";
+    @Unique private static final String KEY_TRANSFORM_BONUS = "config.kiToolsTransformBonus";
 
     @Unique private static boolean dmzkitools$reflectionInit = false;
     @Unique private static Object dmzkitools$catVisuals;
@@ -155,6 +158,12 @@ public abstract class ConfigMenuScreenMixin {
                         KiToolsClientConfig.SPEC.save();
                     });
 
+            dmzkitools$toggleMethod.invoke(this, dmzkitools$catVisuals, KEY_TOOL_SOUNDS,
+                    KiToolsClientConfig.ENABLE_TOOL_SOUNDS.get(), (Consumer<Boolean>) v -> {
+                        KiToolsClientConfig.ENABLE_TOOL_SOUNDS.set(v);
+                        KiToolsClientConfig.SPEC.save();
+                    });
+
             dmzkitools$numberMethod.invoke(this, dmzkitools$catVisuals, KEY_TOOL_POSE, dmzkitools$typeInt,
                     KiToolsClientConfig.TOOL_POSE.get().floatValue(), 0.0f, 2.0f, (Consumer<Float>) v -> {
                         KiToolsClientConfig.TOOL_POSE.set(Math.max(0, Math.min(2, Math.round(v))));
@@ -221,6 +230,18 @@ public abstract class ConfigMenuScreenMixin {
                 dmzkitools$toggleMethod.invoke(this, dmzkitools$catGameplay, KEY_DISABLE_LOW_KI,
                         KiToolsCommonConfig.AUTO_DISABLE_ON_LOW_KI.get(), (Consumer<Boolean>) v -> {
                             KiToolsCommonConfig.AUTO_DISABLE_ON_LOW_KI.set(v);
+                            KiToolsCommonConfig.SPEC.save();
+                        });
+
+                dmzkitools$toggleMethod.invoke(this, dmzkitools$catGameplay, KEY_POWER_RELEASE_SCALE,
+                        KiToolsCommonConfig.ENABLE_POWER_RELEASE_SCALING.get(), (Consumer<Boolean>) v -> {
+                            KiToolsCommonConfig.ENABLE_POWER_RELEASE_SCALING.set(v);
+                            KiToolsCommonConfig.SPEC.save();
+                        });
+
+                dmzkitools$toggleMethod.invoke(this, dmzkitools$catGameplay, KEY_TRANSFORM_BONUS,
+                        KiToolsCommonConfig.ENABLE_TRANSFORM_SPEED_BONUS.get(), (Consumer<Boolean>) v -> {
+                            KiToolsCommonConfig.ENABLE_TRANSFORM_SPEED_BONUS.set(v);
                             KiToolsCommonConfig.SPEC.save();
                         });
             }

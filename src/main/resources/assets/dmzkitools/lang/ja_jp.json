@@ -54,5 +54,13 @@
   "msg.dmzkitools.disabled_combat": "気ツールを解除しました（戦闘開始）。",
   "gui.dmzkitools.tip_style.0": "ノーマル",
   "gui.dmzkitools.tip_style.1": "槍先",
-  "gui.dmzkitools.tip_style.2": "ニードル"
+  "gui.dmzkitools.tip_style.2": "ニードル",
+  "msg.dmzkitools.requires_manipulation": "%2 Lv.%1 が必要です！",
+  "msg.dmzkitools.stabilized": "%s を安定化しました（+%d分、+%d 気）！",
+  "msg.dmzkitools.stabilize_already_max": "%s のエンチャント時間はすでに最大です！",
+  "msg.dmzkitools.stabilize_infinite": "エンチャント時間はすでに無制限です！",
+  "tooltip.dmzkitools.ki_crystal.stabilize": "Shift + 右クリック：有効なエンチャント時間を回復（+%s–%s分）。",
+  "jei.dmzkitools.ki_crystal.info": "結晶化した気鉱石からドロップ（幸運対応）。\n\n・右クリック（未エンチャント）：気を20〜200回復。\n・Shift + 右クリック：選択中の気ツールのエンチャント時間を+3〜10分延長。\n・エンチャント台や金床で付与後、右クリックで気ツールに注入できます。",
+  "jei.dmzkitools.refined_ki_crystal.info": "気クリスタル4個（2×2）で作成。エンチャント不可。\n\n・右クリック：選択中の気ツールのエンチャントを解除し、気を200〜600回復します。",
+  "jei.dmzkitools.ki_ores.info": "オーバーワールド、岩場渓谷、ナメック星、魔界の3層、あの世、その他Modディメンションの地表に希少生成（1〜3個）。気クリスタルをドロップ（幸運・シルクタッチ対応）。"
 }

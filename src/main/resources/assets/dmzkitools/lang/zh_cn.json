@@ -54,5 +54,13 @@
   "msg.dmzkitools.disabled_combat": "气工具已关闭（进入战斗）。",
   "gui.dmzkitools.tip_style.0": "普通",
   "gui.dmzkitools.tip_style.1": "矛尖",
-  "gui.dmzkitools.tip_style.2": "细针"
+  "gui.dmzkitools.tip_style.2": "细针",
+  "msg.dmzkitools.requires_manipulation": "需要 气操纵 Lv.%d 才能挖掘 %s！",
+  "msg.dmzkitools.stabilized": "已稳定 %s（+%d 分钟，+%d 气）！",
+  "msg.dmzkitools.stabilize_already_max": "%s 的附魔时间已达上限！",
+  "msg.dmzkitools.stabilize_infinite": "附魔计时器已设为永久！",
+  "tooltip.dmzkitools.ki_crystal.stabilize": "Shift + 右键：为当前附魔充能（+%s–%s 分钟）。",
+  "jei.dmzkitools.ki_crystal.info": "挖掘结晶气矿石获得（受时运加成）。\n\n• 右键（未附魔）：恢复 20–200 随机气。\n• Shift + 右键（未附魔）：延长已附魔气工具的持续时间（+3–10 分钟）。\n• 可在附魔台或铁砧附魔任意工具附魔书，随后右键注入当前选中的气工具。",
+  "jei.dmzkitools.refined_ki_crystal.info": "由 4 个气水晶（2×2）合成，无法附魔。\n\n• 右键：提前清除当前气工具的所有附魔，并恢复 200–600 气。",
+  "jei.dmzkitools.ki_ores.info": "稀有地表矿脉（每处 1–3 个矿石），具有保底间隔避免扎堆。\n\n生成于主世界、岩石峡谷、那美克星、魔界全部 3 层、阴间及模组地表维度。掉落气水晶（支持时运与精准采集）。"
 }

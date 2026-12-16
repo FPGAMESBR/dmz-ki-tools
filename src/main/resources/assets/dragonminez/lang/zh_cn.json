@@ -18,5 +18,8 @@
   "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - 自动切换工具",
   "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - 战斗时自动关闭",
   "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - 低气时自动关闭",
-  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - 尖端样式"
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - 尖端样式",
+  "gui.dragonminez.config.kiToolsSounds": "Ki Tools - 工具音效",
+  "gui.dragonminez.config.kiToolsPowerReleaseScale": "Ki Tools - 力量释放倍率",
+  "gui.dragonminez.config.kiToolsTransformBonus": "Ki Tools - 变身速度加成"
 }

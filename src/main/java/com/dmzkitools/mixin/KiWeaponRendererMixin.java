@@ -1,6 +1,8 @@
 package com.dmzkitools.mixin;
 
 import com.dmzkitools.KiToolType;
+import com.dmzkitools.client.KiToolAnimState;
+import com.dmzkitools.client.KiToolFirstPersonRenderer;
 import com.dmzkitools.client.KiToolMeshRenderer;
 import com.dmzkitools.client.KiToolStrainState;
 import com.dmzkitools.config.KiToolsClientConfig;
@@ -139,12 +141,29 @@ public abstract class KiWeaponRendererMixin {
                 pose.translate(-grip.x, -grip.y, -grip.z);
             }
 
-            final float strainFinal = KiToolStrainState.getStrain(player);
+            final float strainFinal = KiToolStrainState.getStrain(player, tool);
+            final float matFinal = KiToolAnimState.sampleProgress(player, tool, data);
+            KiToolAnimState.recordActiveVisual(player, tool, visualTier, enchanted, rgb);
+            final float integrityFinal = KiToolStrainState.getTipIntegrity(player, tool);
+            final float shardAgeFinal = KiToolStrainState.getShardAgeSec(player, tool);
+            final long shatterSeedFinal = KiToolStrainState.getShatterSeed(player);
+            KiToolAnimState.TransformSweep sweep = KiToolAnimState.sampleTransformSweep(player, data, rgb);
+            final float sweepProgFinal = sweep != null ? sweep.progress() : 0.0f;
+            final float[] sweepRgbFinal = sweep != null ? sweep.targetRgb() : null;
+            final boolean expiringFinal = enchanted && !KiToolInfusionData.isInfinite(player, tool)
+                    && KiToolInfusionData.getRemainingTicks(player, tool) > 0
+                    && KiToolInfusionData.getRemainingTicks(player, tool) <= 1200;
+            final boolean surgeFinal = data != null && data.getStatus().isSurgeActive();
+
             VertexConsumer vc = bufferSource.getBuffer(ModRenderTypes.kiBlade());
-            KiToolMeshRenderer.renderTool(pose, vc, tool, visualTier, enchanted, grip, rgb, seed, strainFinal);
+            KiToolMeshRenderer.renderTool(pose, vc, tool, visualTier, enchanted, grip, rgb, seed,
+                    strainFinal, matFinal, integrityFinal, shardAgeFinal, shatterSeedFinal,
+                    sweepProgFinal, sweepRgbFinal, expiringFinal, surgeFinal);
 
             BLOOM_WEAPONS.add(bloomVc ->
-                    KiToolMeshRenderer.renderTool(pose, bloomVc, tool, visualTier, enchanted, grip, rgb, seed, strainFinal));
+                    KiToolMeshRenderer.renderTool(pose, bloomVc, tool, visualTier, enchanted, grip, rgb, seed,
+                            strainFinal, matFinal, integrityFinal, shardAgeFinal, shatterSeedFinal,
+                            sweepProgFinal, sweepRgbFinal, expiringFinal, surgeFinal));
         }
 
         return remaining != null ? remaining : List.of();
@@ -167,57 +186,14 @@ public abstract class KiWeaponRendererMixin {
 
         int visualTier = 2;
         boolean enchanted = false;
+        StatsData statsData = null;
         if (entity instanceof Player player) {
-            StatsData data = KiToolType.getStatsData(player);
-            visualTier = KiToolType.getVisualTier(data);
+            statsData = KiToolType.getStatsData(player);
+            visualTier = KiToolType.getVisualTier(statsData);
             enchanted = KiToolInfusionData.isEnchanted(player, tool);
         }
 
-        // Replace DMZ's empty-hand punch pose with Minecraft's exact vanilla tool 1st-person
-        // transform & chop animation (ItemInHandRenderer.applyItemArmTransform + applyItemArmAttackTransform).
-        float sideSign = isRightArm ? 1.0f : -1.0f;
-        float swing = 0.0f;
-        if (entity instanceof Player p) {
-            swing = p.getAttackAnim(partialTick);
-        }
-
-        float f = (float) Math.sin(swing * swing * Math.PI);
-        float sqrtSwing = (float) Math.sqrt(swing);
-        float f1 = (float) Math.sin(sqrtSwing * Math.PI);
-
-        Matrix4f toolPose = new Matrix4f();
-        // Vanilla bottom-right tool placement in camera space (+X right, +Y up, -Z forward)
-        toolPose.translate(sideSign * 0.56f, -0.52f, -0.78f);
-
-        // Apply vanilla Minecraft View Bobbing (walk shake) when enabled in Video Settings
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.options.bobView().get() && entity instanceof Player p) {
-            float walkDelta = p.walkDist - p.walkDistO;
-            float walkPos = -(p.walkDist + walkDelta * partialTick);
-            float bob = Mth.lerp(partialTick, p.oBob, p.bob);
-            toolPose.translate(
-                    Mth.sin(walkPos * (float) Math.PI) * bob * 0.28f,
-                    -Math.abs(Mth.cos(walkPos * (float) Math.PI) * bob) * 0.32f,
-                    0.0f
-            );
-            toolPose.rotateZ((float) Math.toRadians(Mth.sin(walkPos * (float) Math.PI) * bob * 2.5f));
-        }
-
-        // Vanilla ItemInHandRenderer attack translation + chop rotation
-        toolPose.translate(
-                sideSign * -0.4f * f1,
-                0.2f * (float) Math.sin(sqrtSwing * Math.PI * 2.0),
-                -0.2f * (float) Math.sin(swing * Math.PI)
-        );
-        toolPose.rotateY((float) Math.toRadians(sideSign * (45.0f + f * -20.0f)));
-        toolPose.rotateZ((float) Math.toRadians(sideSign * f1 * -20.0f));
-        toolPose.rotateX((float) Math.toRadians(f1 * -80.0f));
-        toolPose.rotateY((float) Math.toRadians(sideSign * -45.0f));
-
-        // Orient our Ki Tool (handle along -Z, Axe/Hoe blade along -Y) upright with blade facing forward-down
-        toolPose.rotateY((float) Math.toRadians(sideSign * 14.0f));
-        toolPose.rotateX((float) Math.toRadians(72.0f));
-        toolPose.scale(0.76f);
+        Matrix4f toolPose = KiToolFirstPersonRenderer.buildFirstPersonPose(entity, isRightArm, partialTick);
 
         Vector3f grip = new Vector3f(0.0f, 0.0f, 0.0f);
         float seed = bladeSeed(entity);
@@ -225,9 +201,25 @@ public abstract class KiWeaponRendererMixin {
 
         final int tierFinal = visualTier;
         final boolean enchFinal = enchanted;
-        final float strainFinal = KiToolStrainState.getStrain(entity);
+        final float strainFinal = KiToolStrainState.getStrain(entity, tool);
+        final float matFinal = KiToolAnimState.sampleProgress(entity, tool, statsData);
+        KiToolAnimState.recordActiveVisual(entity, tool, visualTier, enchanted, rgb);
+        final float integrityFinal = KiToolStrainState.getTipIntegrity(entity, tool);
+        final float shardAgeFinal = KiToolStrainState.getShardAgeSec(entity, tool);
+        final long shatterSeedFinal = KiToolStrainState.getShatterSeed(entity);
+        KiToolAnimState.TransformSweep sweep = KiToolAnimState.sampleTransformSweep(entity, statsData, rgb);
+        final float sweepProgFinal = sweep != null ? sweep.progress() : 0.0f;
+        final float[] sweepRgbFinal = sweep != null ? sweep.targetRgb() : null;
+        final boolean expiringFinal = (entity instanceof Player p) && enchanted
+                && !KiToolInfusionData.isInfinite(p, tool)
+                && KiToolInfusionData.getRemainingTicks(p, tool) > 0
+                && KiToolInfusionData.getRemainingTicks(p, tool) <= 1200;
+        final boolean surgeFinal = statsData != null && statsData.getStatus().isSurgeActive();
+
         Consumer<VertexConsumer> drawCall = vc ->
-                KiToolMeshRenderer.renderTool(toolPose, vc, tool, tierFinal, enchFinal, grip, rgb, seed, strainFinal);
+                KiToolMeshRenderer.renderTool(toolPose, vc, tool, tierFinal, enchFinal, grip, rgb, seed,
+                        strainFinal, matFinal, integrityFinal, shardAgeFinal, shatterSeedFinal,
+                        sweepProgFinal, sweepRgbFinal, expiringFinal, surgeFinal);
 
         drawCall.accept(bufferSource.getBuffer(ModRenderTypes.kiBlade()));
         FIRST_PERSON_BLOOM.add(drawCall);

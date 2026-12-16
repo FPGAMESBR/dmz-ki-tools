@@ -17,6 +17,7 @@ public final class KiToolsClientConfig {
     public static final ForgeConfigSpec.IntValue HUD_OFFSET_Y;
     public static final ForgeConfigSpec.BooleanValue SHOW_HUD_WHEN_INFINITE;
     public static final ForgeConfigSpec.BooleanValue LOW_TIME_WARNING_SOUND;
+    public static final ForgeConfigSpec.BooleanValue ENABLE_TOOL_SOUNDS;
     public static final ForgeConfigSpec.IntValue TOOL_POSE;
     public static final ForgeConfigSpec.IntValue ENCHANT_COLOR;
     public static final ForgeConfigSpec.IntValue TIP_STYLE;
@@ -49,6 +50,9 @@ public final class KiToolsClientConfig {
         LOW_TIME_WARNING_SOUND = b
                 .comment("Play a subtle chime when 1 minute remains on an enchanted Ki Tool.")
                 .define("lowTimeWarningSound", true);
+        ENABLE_TOOL_SOUNDS = b
+                .comment("Play subtle crystalline Ki ignition, retract, and tip-reform audio cues.")
+                .define("enableToolSounds", true);
         TOOL_POSE = b
                 .comment("3rd-person & DMZ body-camera tool stance: 0 = Standard (Horizontal), 1 = Reverse (Swept Back), 2 = Low Side (Default — Angled Outward).")
                 .defineInRange("toolPose", 2, 0, 2);

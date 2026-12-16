@@ -18,5 +18,8 @@
   "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - 도구 자동 전환",
   "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - 전투 시 자동 해제",
   "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - 기 부족 시 자동 해제",
-  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - 끝부분 스타일"
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - 끝부분 스타일",
+  "gui.dragonminez.config.kiToolsSounds": "Ki Tools - 도구 효과음",
+  "gui.dragonminez.config.kiToolsPowerReleaseScale": "Ki Tools - 파워 해방 스케일링",
+  "gui.dragonminez.config.kiToolsTransformBonus": "Ki Tools - 변신 보너스"
 }

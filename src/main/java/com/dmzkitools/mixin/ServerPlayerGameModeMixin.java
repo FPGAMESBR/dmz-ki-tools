@@ -1,6 +1,7 @@
 package com.dmzkitools.mixin;
 
 import com.dmzkitools.KiToolType;
+import com.dmzkitools.event.KiToolEvents;
 import com.dmzkitools.item.KiProxyTools;
 import com.dragonminez.common.stats.StatsData;
 import net.minecraft.core.BlockPos;
@@ -47,7 +48,7 @@ public abstract class ServerPlayerGameModeMixin {
             return;
         }
         KiToolType tool = KiToolType.getActiveTool(player);
-        if (tool == null) {
+        if (tool == null || KiToolEvents.isToolUnavailable(player, tool)) {
             return;
         }
         StatsData data = KiToolType.getStatsData(player);

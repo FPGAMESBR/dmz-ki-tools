@@ -18,5 +18,8 @@
   "gui.dragonminez.config.kiToolsAutoSwitch": "Ki Tools - Автосмена инструмента",
   "gui.dragonminez.config.kiToolsDisableCombat": "Ki Tools - Откл. в бою",
   "gui.dragonminez.config.kiToolsDisableLowKi": "Ki Tools - Откл. при малом Ки",
-  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - Стиль острия"
+  "gui.dragonminez.config.kiToolsTipStyle": "Ki Tools - Стиль острия",
+  "gui.dragonminez.config.kiToolsSounds": "Ki Tools - Звуки инструментов",
+  "gui.dragonminez.config.kiToolsPowerReleaseScale": "Ki Tools - Масштаб от высвобождения силы",
+  "gui.dragonminez.config.kiToolsTransformBonus": "Ki Tools - Бонус трансформации"
 }
