@@ -26,8 +26,6 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class KiToolAnimState {
     private static final long REAPPEAR_GAP_MS = 160L;
     private static final long RETRACT_MS = 165L;
-    private static final long AIR_SWING_MS = 260L;
-    private static final long AIR_SWING_MIN_RETRIGGER_MS = 110L;
 
     public record TransformSweep(float progress, float[] targetRgb) {}
 
@@ -43,7 +41,6 @@ public final class KiToolAnimState {
         long durationMs;
         long lastSeenMs;
         long retractStartMs;
-        long airSwingStartMs;
         long lastSweepSampleMs;
         float currentSweep;
         float[] lastTargetRgb;
@@ -280,47 +277,6 @@ public final class KiToolAnimState {
         float dg = a[1] - b[1];
         float db = a[2] - b[2];
         return dr * dr + dg * dg + db * db;
-    }
-
-    /**
-     * Triggers a crisp 1st-person air-swing chop animation (260ms, matching vanilla 5-6 tick swing)
-     * whenever DMZ intercepts an empty-hand left-click in the air so the 1st-person Ki Tool
-     * swings cleanly in sync with the whoosh sound.
-     */
-    public static void triggerAirSwing(Player player) {
-        if (player == null) {
-            return;
-        }
-        long now = System.currentTimeMillis();
-        ENTRIES.compute(player.getUUID(), (k, e) -> {
-            if (e == null) {
-                e = new Entry();
-                e.lastSeenMs = now;
-            }
-            if (e.airSwingStartMs == 0L || (now - e.airSwingStartMs) >= AIR_SWING_MIN_RETRIGGER_MS) {
-                e.airSwingStartMs = now;
-            }
-            return e;
-        });
-    }
-
-    /**
-     * Samples the 1st-person air-swing progress in [0.0, 1.0], returning 0.0 when idle.
-     */
-    public static float sampleAirSwing(Entity entity) {
-        if (entity == null) {
-            return 0.0f;
-        }
-        Entry e = ENTRIES.get(entity.getUUID());
-        if (e == null || e.airSwingStartMs <= 0L) {
-            return 0.0f;
-        }
-        long elapsed = System.currentTimeMillis() - e.airSwingStartMs;
-        if (elapsed < 0L || elapsed >= AIR_SWING_MS) {
-            e.airSwingStartMs = 0L;
-            return 0.0f;
-        }
-        return elapsed / (float) AIR_SWING_MS;
     }
 
     public static void clear(UUID playerId) {

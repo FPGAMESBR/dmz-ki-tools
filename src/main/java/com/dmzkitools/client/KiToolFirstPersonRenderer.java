@@ -1,84 +1,113 @@
 package com.dmzkitools.client;
 
-import com.dmzkitools.DmzKiToolsMod;
-import com.dmzkitools.KiToolType;
 import com.dragonminez.client.render.effects.KiWeaponRenderer;
 import com.dragonminez.client.render.util.ModRenderTypes;
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFW;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Shared vanilla-style 1st-person pose builder and air-swing listener for Ki Tools,
- * used by both KiWeaponRendererMixin (active tool) and DMZRenderHandMixin (smooth retract).
- * Uses only standard Forge input events so it stays 100% compatible with DMZ 2.2.0 & 2.2.1+.
+ * Shared vanilla-style 1st-person pose builder for Ki Tools, used by both
+ * KiWeaponRendererMixin (active tool) and DMZRenderHandMixin (smooth retract).
+ *
+ * Syncs 1st-person air-swing animation directly to DragonMineZ's native combat swing
+ * cooldown (Minecraft_DMZ.getSwingProgress via safe one-time reflection, staying 100%
+ * compatible with both DMZ 2.2.0 and 2.2.1+) so the chop animation NEVER spams and stays
+ * frame-locked to DMZ's attack sound and cooldown.
  */
-@Mod.EventBusSubscriber(modid = DmzKiToolsMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class KiToolFirstPersonRenderer {
+    private static boolean dmzSwingChecked = false;
+    private static Method dmzGetSwingProgress = null;
+
+    // Smooth 60+ FPS interpolation state for DMZ's 20Hz integer swing progress
+    private static boolean dmzSwingActive = false;
+    private static float lastRawDmzProgress = 1.0f;
+    private static long dmzSwingStartMs = 0L;
+    private static long dmzSwingDurationMs = 300L;
+    private static boolean dmzDurationCalibrated = false;
+
     private KiToolFirstPersonRenderer() {}
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
-    public static void onAttackInput(InputEvent.InteractionKeyMappingTriggered event) {
-        if (!event.isAttack()) {
-            return;
-        }
-        tryTriggerAirSwing();
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
-    public static void onMouseButton(InputEvent.MouseButton.Post event) {
-        if (event.getAction() != GLFW.GLFW_PRESS) {
-            return;
-        }
+    /**
+     * Reads DMZ's active combat swing progress (when present in DMZ 2.2.1+) and interpolates
+     * smoothly at frame rate — only triggers when DMZ actually accepts the attack (exact sync
+     * with the air-swing sound and attack cooldown, zero spam).
+     */
+    private static float sampleDmzCombatSwing(Entity entity) {
         Minecraft mc = Minecraft.getInstance();
-        InputConstants.Key attackKey = mc.options.keyAttack.getKey();
-        if (attackKey.getType() == InputConstants.Type.MOUSE && attackKey.getValue() == event.getButton()) {
-            tryTriggerAirSwing();
+        if (mc.player == null || entity == null || !mc.player.getUUID().equals(entity.getUUID())) {
+            return 0.0f;
         }
-    }
+        if (!dmzSwingChecked) {
+            dmzSwingChecked = true;
+            try {
+                Class<?> iface = Class.forName("com.dragonminez.common.combat.util.Minecraft_DMZ");
+                if (iface.isInstance(mc)) {
+                    dmzGetSwingProgress = iface.getMethod("getSwingProgress");
+                }
+            } catch (Throwable ignored) {
+                dmzGetSwingProgress = null;
+            }
+        }
+        if (dmzGetSwingProgress == null) {
+            return 0.0f;
+        }
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST, receiveCanceled = true)
-    public static void onLeftClickEmpty(PlayerInteractEvent.LeftClickEmpty event) {
-        if (event.getEntity() != null && KiToolType.getActiveTool(event.getEntity()) != null) {
-            KiToolAnimState.triggerAirSwing(event.getEntity());
+        float raw;
+        try {
+            raw = (Float) dmzGetSwingProgress.invoke(mc);
+        } catch (Throwable t) {
+            return 0.0f;
         }
-    }
 
-    private static void tryTriggerAirSwing() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null) {
-            return;
+        long now = System.currentTimeMillis();
+        if (raw < 0.999f) {
+            // New attack accepted by DMZ (raw dropped back near 0)
+            if (!dmzSwingActive || raw < lastRawDmzProgress - 0.15f) {
+                dmzSwingActive = true;
+                dmzSwingStartMs = now;
+                dmzDurationCalibrated = false;
+                // Keep previous calibrated duration as initial estimate, clamped to sensible range
+                dmzSwingDurationMs = Math.max(200L, Math.min(750L, dmzSwingDurationMs));
+            } else if (!dmzDurationCalibrated && raw > 0.01f) {
+                // On tick 1 (lastAttacked == 1), raw = 1 / lastSwingDuration -> exact duration in ms!
+                int totalTicks = Math.max(4, Math.min(20, Math.round(1.0f / raw)));
+                dmzSwingDurationMs = totalTicks * 50L;
+                dmzDurationCalibrated = true;
+            }
+            lastRawDmzProgress = raw;
+
+            long elapsed = now - dmzSwingStartMs;
+            float smooth = Math.max(0.0f, Math.min(1.0f, elapsed / (float) Math.max(1L, dmzSwingDurationMs)));
+            // Keep smooth progress closely anchored to DMZ's actual tick progress
+            return Math.max(raw, Math.min(1.0f, smooth));
         }
-        if (KiToolType.getActiveTool(mc.player) == null) {
-            return;
+
+        lastRawDmzProgress = 1.0f;
+        if (dmzSwingActive) {
+            long elapsed = now - dmzSwingStartMs;
+            if (elapsed < dmzSwingDurationMs) {
+                return Math.max(0.0f, Math.min(1.0f, elapsed / (float) Math.max(1L, dmzSwingDurationMs)));
+            }
+            dmzSwingActive = false;
         }
-        if (mc.hitResult == null || mc.hitResult.getType() != HitResult.Type.BLOCK) {
-            KiToolAnimState.triggerAirSwing(mc.player);
-        }
+        return 0.0f;
     }
 
     public static Matrix4f buildFirstPersonPose(Entity entity, boolean isRightArm, float partialTick) {
         float sideSign = isRightArm ? 1.0f : -1.0f;
         float vanillaSwing = (entity instanceof Player p) ? p.getAttackAnim(partialTick) : 0.0f;
-        float airSwing = KiToolAnimState.sampleAirSwing(entity);
-        float swing = Math.max(vanillaSwing, airSwing);
+        float dmzSwing = sampleDmzCombatSwing(entity);
+        float swing = Math.max(vanillaSwing, dmzSwing);
 
         float f = (float) Math.sin(swing * swing * Math.PI);
         float sqrtSwing = (float) Math.sqrt(swing);
