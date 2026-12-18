@@ -1,8 +1,7 @@
 package com.dmzkitools.event;
 
 import com.dmzkitools.KiToolType;
-import com.dmzkitools.client.KiToolAnimState;
-import com.dmzkitools.client.KiToolStrainState;
+import com.dmzkitools.client.KiToolClientHooks;
 import com.dmzkitools.config.KiToolsCommonConfig;
 import com.dmzkitools.data.KiToolInfusionData;
 import com.dmzkitools.item.KiCrystalItem;
@@ -33,8 +32,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.common.Tags;
 import net.minecraftforge.common.ToolActions;
 import net.minecraftforge.event.AnvilUpdateEvent;
@@ -66,10 +63,15 @@ public class KiToolEvents {
         long brokenUntilMs;
     }
 
+    private static final long STRAIN_CONTINUOUS_GAP_MS = 550L;
+    private static final long STRAIN_SHATTER_THRESHOLD_MS = 2200L;
+    private static final long STRAIN_BROKEN_HOLD_MS = 650L;
+    private static final long STRAIN_REFORM_MS = 900L;
+
     private static final Map<UUID, ServerStrainEntry> SERVER_STRAIN = new ConcurrentHashMap<>();
     private static final Map<UUID, BlockPos> LAST_INDESTRUCTIBLE_POS = new ConcurrentHashMap<>();
 
-    private static boolean isIndestructibleBlock(Level level, BlockPos pos, BlockState state) {
+    public static boolean isIndestructibleBlock(Level level, BlockPos pos, BlockState state) {
         return !state.isAir() && state.getDestroySpeed(level, pos) < 0.0f;
     }
 
@@ -91,32 +93,32 @@ public class KiToolEvents {
                 return e;
             }
             long gap = now - e.lastHitMs;
-            if (!fromClick && gap > KiToolStrainState.CONTINUOUS_GAP_MS) {
+            if (!fromClick && gap > STRAIN_CONTINUOUS_GAP_MS) {
                 return e;
             }
             // Only keep broken while actively inside the broken stub hold window (continuous hitting);
             // once reforming begins (now > brokenUntilMs), never snap back to broken.
             if (e.brokenUntilMs > 0L) {
                 if (now <= e.brokenUntilMs) {
-                    e.brokenUntilMs = now + KiToolStrainState.BROKEN_HOLD_MS;
+                    e.brokenUntilMs = now + STRAIN_BROKEN_HOLD_MS;
                     e.lastHitMs = now;
                     return e;
                 }
-                if (now < (e.brokenUntilMs + KiToolStrainState.REFORM_MS)) {
+                if (now < (e.brokenUntilMs + STRAIN_REFORM_MS)) {
                     return e;
                 }
                 e.brokenUntilMs = 0L;
                 e.continuousMs = 0L;
             }
-            if (gap > 0L && gap <= KiToolStrainState.CONTINUOUS_GAP_MS) {
+            if (gap > 0L && gap <= STRAIN_CONTINUOUS_GAP_MS) {
                 e.continuousMs += gap;
-            } else if (gap > KiToolStrainState.CONTINUOUS_GAP_MS) {
+            } else if (gap > STRAIN_CONTINUOUS_GAP_MS) {
                 e.continuousMs = 0L;
             }
             e.lastHitMs = now;
-            if (e.continuousMs >= KiToolStrainState.SHATTER_THRESHOLD_MS) {
+            if (e.continuousMs >= STRAIN_SHATTER_THRESHOLD_MS) {
                 e.continuousMs = 0L;
-                e.brokenUntilMs = now + KiToolStrainState.BROKEN_HOLD_MS;
+                e.brokenUntilMs = now + STRAIN_BROKEN_HOLD_MS;
             }
             return e;
         });
@@ -131,7 +133,7 @@ public class KiToolEvents {
         }
         if (player.level().isClientSide) {
             final boolean[] broken = {false};
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> broken[0] = KiToolStrainState.isTipBroken(player, tool));
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> broken[0] = KiToolClientHooks.isTipBroken(player, tool));
             return broken[0];
         }
         ServerStrainEntry e = SERVER_STRAIN.get(player.getUUID());
@@ -139,7 +141,7 @@ public class KiToolEvents {
             return false;
         }
         long now = System.currentTimeMillis();
-        if (now >= (e.brokenUntilMs + KiToolStrainState.REFORM_MS)) {
+        if (now >= (e.brokenUntilMs + STRAIN_REFORM_MS)) {
             SERVER_STRAIN.remove(player.getUUID());
             return false;
         }
@@ -163,7 +165,7 @@ public class KiToolEvents {
         }
         if (player.level().isClientSide) {
             final boolean[] forming = {false};
-            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> forming[0] = KiToolAnimState.isMaterializing(player));
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> forming[0] = KiToolClientHooks.isMaterializing(player));
             return forming[0];
         }
         Long readyTick = READY_AT_TICK.get(player.getUUID());
@@ -283,7 +285,7 @@ public class KiToolEvents {
                     boolean aboveTier = clientData != null && matchesTool(active, clicked)
                             && !meetsTierRequirement(KiToolType.getHarvestTier(clientData), clicked);
                     if (indestructible || aboveTier) {
-                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolStrainState.triggerStrain(clientPlayer, active));
+                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolClientHooks.triggerStrain(clientPlayer, active));
                     }
                 }
             }
@@ -440,7 +442,7 @@ public class KiToolEvents {
         if (!meetsTierRequirement(KiToolType.getHarvestTier(data), state)) {
             if (player.level().isClientSide) {
                 if (player.swinging) {
-                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolStrainState.triggerStrain(player, tool));
+                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolClientHooks.triggerStrain(player, tool));
                 }
             } else if (player instanceof ServerPlayer serverPlayer) {
                 recordServerUnbreakableHit(serverPlayer, tool, false);
@@ -660,17 +662,7 @@ public class KiToolEvents {
             if (!clientPlayer.isCreative() && clientPlayer.swinging) {
                 KiToolType active = KiToolType.getActiveTool(clientPlayer);
                 if (active != null) {
-                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
-                        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                        if (mc.player == clientPlayer && mc.hitResult instanceof BlockHitResult bhr
-                                && mc.hitResult.getType() == HitResult.Type.BLOCK) {
-                            BlockPos targetPos = bhr.getBlockPos();
-                            BlockState targetState = clientPlayer.level().getBlockState(targetPos);
-                            if (isIndestructibleBlock(clientPlayer.level(), targetPos, targetState)) {
-                                KiToolStrainState.triggerStrain(clientPlayer, active);
-                            }
-                        }
-                    });
+                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolClientHooks.handleClientTick(clientPlayer, active));
                 }
             }
             return;

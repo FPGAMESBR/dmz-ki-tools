@@ -1,11 +1,11 @@
 package com.dmzkitools.item;
 
 import com.dmzkitools.KiToolType;
+import com.dmzkitools.client.KiToolClientHooks;
 import com.dmzkitools.config.KiToolsCommonConfig;
 import com.dmzkitools.data.KiToolInfusionData;
 import com.dragonminez.common.stats.StatsData;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -225,26 +225,9 @@ public class KiCrystalItem extends Item {
                     .withStyle(ChatFormatting.DARK_AQUA));
         }
 
-        // Dynamic client-side duration preview based on the player's current skills
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
-            Player clientPlayer = Minecraft.getInstance().player;
-            if (clientPlayer == null) {
-                return;
-            }
-            if (!KiToolsCommonConfig.ENABLE_ENCHANT_TIMER.get()) {
-                tooltip.add(Component.translatable("tooltip.dmzkitools.ki_crystal.duration_infinite")
-                        .withStyle(ChatFormatting.GREEN));
-                return;
-            }
-            StatsData data = KiToolType.getStatsData(clientPlayer);
-            int baseMins = KiToolInfusionData.computeRawDurationMinutes(data);
-            tooltip.add(Component.translatable("tooltip.dmzkitools.ki_crystal.duration_preview", baseMins)
-                    .withStyle(ChatFormatting.GOLD));
-            if (KiToolsCommonConfig.ENABLE_MULTI_ENCHANT_PENALTY.get()) {
-                int pen = KiToolsCommonConfig.PENALTY_MINUTES_PER_ENCHANT_LEVEL.get();
-                tooltip.add(Component.translatable("tooltip.dmzkitools.ki_crystal.penalty_note", pen)
-                        .withStyle(ChatFormatting.DARK_GRAY));
-            }
-        });
+        // Dynamic client-side duration preview based on the player's current skills (strictly isolated for Dedicated Server safety)
+        if (level == null || level.isClientSide) {
+            DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> KiToolClientHooks.appendKiCrystalTooltip(tooltip));
+        }
     }
 }

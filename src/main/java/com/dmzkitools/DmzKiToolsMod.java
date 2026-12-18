@@ -33,6 +33,6 @@ public class DmzKiToolsMod {
 
     private void onCommonSetup(final FMLCommonSetupEvent event) {
         event.enqueueWork(KiToolsNetwork::register);
-        LOGGER.info("DragonMineZ Ki Tools v1.0.4 initialized.");
+        LOGGER.info("DragonMineZ Ki Tools v1.0.5 initialized.");
     }
 }
